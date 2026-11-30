@@ -26,6 +26,9 @@ namespace ReBuzz.FileOps
 {
     internal class BMXMLFile : IReBuzzFile
     {
+        // The wave flags a .bmxml can hold: every bit WaveFlags gives a name to
+        const WaveFlags SavedWaveFlags = WaveFlags.Loop | WaveFlags.Not16Bit | WaveFlags.Stereo | WaveFlags.BidirectionalLoop;
+
         private readonly ReBuzzCore buzz;
         private readonly string fileName;
         private Dictionary<string, SubSection> subSections = new Dictionary<string, SubSection>();
@@ -1098,7 +1101,9 @@ namespace ReBuzz.FileOps
                     wave.FileName = w.FileName;
                     wave.Volume = w.Volume;
                     wave.Index = w.Index;
-                    wave.Flags = w.Flags;
+                    // A .bmx from Buzz can carry flag bits that WaveFlags does not name (0x80, wave has envelopes).
+                    // XmlSerializer refuses such a value, and .bmxml does not store envelopes, so save the named bits only.
+                    wave.Flags = w.Flags & SavedWaveFlags;
 
                     // Layers
                     List<BMXMLWaveLayer> bMXMLWaveLayers = new List<BMXMLWaveLayer>();

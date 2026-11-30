@@ -56,6 +56,48 @@ namespace ReBuzzTests
         }
 
         /// <summary>
+        /// A .bmx written by Buzz sets wave flag 0x80 on a wave that has envelopes. WaveFlags has no member
+        /// for that bit, so saving such a song as .bmxml failed with
+        /// "Instance validation error: '136' is not a valid value for BuzzGUI.Interfaces.WaveFlags".
+        /// </summary>
+        [Apartment(ApartmentState.STA)]
+        [Test]
+        public void BmxmlSongSavesWaveWithFlagBitsUnknownToWaveFlags()
+        {
+            const int sampleCount = 100;
+            byte[] song;
+            using (var driver = new Driver())
+            {
+                driver.Start();
+
+                driver.MachineGraph.ExecuteMachineCommand(new CoreCommand(core =>
+                {
+                    var wavetable = core.SongCore.WavetableCore;
+                    wavetable.AllocateWave(WaveIndex, "test.wav", "test", sampleCount, WaveFormat.Int16, true, BuzzNote.FromMIDINote(60), false, false);
+                    wavetable.WavesList[WaveIndex].Flags |= (WaveFlags)0x80;
+                }));
+
+                var savedPath = driver.RandomSongPath(".bmxml");
+                driver.DawCommands.SaveCurrentSongForTheFirstTime(DialogChoices.Select(savedPath));
+                driver.AssertNoErrorsReportedToUser();
+                song = File.ReadAllBytes(savedPath.ToString());
+            }
+
+            using var loadingDriver = new Driver();
+            loadingDriver.Start();
+            var songPath = loadingDriver.RandomSongPath(".bmxml");
+            File.WriteAllBytes(songPath.ToString(), song);
+            loadingDriver.DawCommands.LoadSong(DialogChoices.Select(songPath));
+            loadingDriver.AssertNoErrorsReportedToUser();
+
+            WaveFlags loadedFlags = 0;
+            loadingDriver.MachineGraph.ExecuteMachineCommand(new CoreCommand(core =>
+                loadedFlags = core.SongCore.WavetableCore.WavesList[WaveIndex].Flags));
+            loadedFlags.Should().Be(WaveFlags.Stereo);
+            LoadedLayer(loadingDriver).SampleCount.Should().Be(sampleCount);
+        }
+
+        /// <summary>
         /// Saves a song whose wavetable holds one stereo layer filled with a ramp, and returns the file's bytes.
         /// </summary>
         private static byte[] SaveSongWithWave(WaveFormat format, int sampleCount)
