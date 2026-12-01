@@ -1197,15 +1197,18 @@ namespace WDE.ModernPatternEditor
         public Lock syncLock = new();
         // Audio thread.
 
-        public void Work(SongTime songTime)
+        public void Work(SongTime songTime, bool tickStart = false)
         {
             lock (syncLock)
             {
-                if (/*songTime.PosInTick != 0 &&*/ songTime.PosInSubTick == 0)
+                // Play at every subtick boundary and always at the start of a tick. With subtick
+                // timing off the engine's PosInSubTick is not aligned to the tick, so without the
+                // tick-start call a row's events went out one or two audio chunks into the row.
+                if (/*songTime.PosInTick != 0 &&*/ songTime.PosInSubTick == 0 || tickStart)
                 {
                     if (Global.Buzz.Playing && TargetMachine != null)
                     {
-                        playRecordManager.Play(songTime);
+                        playRecordManager.Play(songTime, tickStart);
                     }
                 }
 

@@ -58,6 +58,8 @@
   <Machine Name="Matilde Tracker" DisableSubTick="True"/>
   <Machine Name="Matilde Tracker2" DisableSubTick="True"/>
   <Machine Name="Matilde Tracker3" DisableSubTick="True"/>
+  <!-- PeerChord's arpeggiator counts Tick() calls as ticks and never asks for subtick info -->
+  <Machine Name="BTDSys PeerChord" DisableSubTick="True"/>
 
 
 </Gear>
