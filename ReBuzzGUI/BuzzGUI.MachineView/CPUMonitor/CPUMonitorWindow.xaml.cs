@@ -342,6 +342,11 @@ namespace BuzzGUI.MachineView.CPUMonitor
         long missCount;
         long resetTimestamp = Stopwatch.GetTimestamp();
 
+        // Samples which types are allocated, and on which threads, while the window is open.
+        // Shown in the text report only.
+        AllocationSampler allocationSampler;
+        readonly long guiThreadId = AllocationSampler.CurrentOSThreadId();
+
         public CPUMonitorWindow()
         {
             this.DataContext = this;
@@ -361,14 +366,43 @@ namespace BuzzGUI.MachineView.CPUMonitor
                     // Readings are not collected while hidden, so start from a fresh baseline.
                     buzzPerfData = null;
                     SetTimer();
+                    StartAllocationSampler();
                 }
                 else if (!IsVisible && timer != null)
                 {
                     timer.Stop();
                     timer = null;
+                    StopAllocationSampler();
                 }
             };
 
+        }
+
+        void StartAllocationSampler()
+        {
+            try
+            {
+                allocationSampler = new AllocationSampler();
+                allocationSampler.Start();
+            }
+            catch (Exception)
+            {
+                // The report simply goes without the allocation tables.
+                allocationSampler = null;
+            }
+        }
+
+        void StopAllocationSampler()
+        {
+            try
+            {
+                allocationSampler?.Stop();
+                allocationSampler?.Dispose();
+            }
+            catch (Exception)
+            {
+            }
+            allocationSampler = null;
         }
 
         void SetTimer()
@@ -553,6 +587,7 @@ namespace BuzzGUI.MachineView.CPUMonitor
             missBaseline = currentMissCount;
             missCount = currentMissCount;
             resetTimestamp = Stopwatch.GetTimestamp();
+            allocationSampler?.Reset();
 
             foreach (var m in machines)
                 m.ResetPeak();
@@ -578,6 +613,14 @@ namespace BuzzGUI.MachineView.CPUMonitor
             sb.AppendLine(string.Format("{0,-32} {1,8} {2,10} {3,10} {4,11}", "Machine", "Avg %", "Avg µs", "99% µs", "Alloc KB/s"));
             foreach (var m in machines.OrderByDescending(m => m.CPUUsage))
                 sb.AppendLine(m.ToTextLine());
+
+            try
+            {
+                allocationSampler?.AppendReport(sb, guiThreadId);
+            }
+            catch (Exception)
+            {
+            }
 
             try
             {
