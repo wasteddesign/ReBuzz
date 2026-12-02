@@ -162,8 +162,21 @@ namespace ReBuzz.Core
         // threads while any VU meter was visible.
         //
         // Handlers read samples.Length, so the array must be exactly nSamples * 2.
-        // Chunk sizes vary at tick boundaries (a full chunk plus one or two
-        // remainder sizes), so keep a few exact-size buffers rather than one.
+        //
+        // Chunk sizes vary: a full chunk, a remainder at each tick boundary and a
+        // remainder at the end of each driver buffer. The last one drifts from tick
+        // to tick, so over a song nearly every size up to a full chunk occurs, and a
+        // few exact-size buffers per connection kept being replaced (about 50 KB/s
+        // of garbage per tapped connection). Because handlers run synchronously and
+        // may not keep the array, the buffers need not belong to the connection:
+        // each engine thread keeps one buffer per chunk size and every connection
+        // worked on that thread uses it. At most 257 small arrays per thread
+        // (about 260 KB), allocated once.
+        const int TapBufferMaxFrames = 256;
+        [ThreadStatic]
+        static float[][] tapBuffersByFrames;
+
+        // Fallback for a chunk longer than the engine normally produces.
         const int TapBufferSlots = 4;
         readonly float[][] tapBuffers = new float[TapBufferSlots][];
         int tapBufferNextSlot;
@@ -171,6 +184,13 @@ namespace ReBuzz.Core
 
         float[] GetTapBuffer(int length)
         {
+            int frames = length >> 1;
+            if ((length & 1) == 0 && frames <= TapBufferMaxFrames)
+            {
+                var byFrames = tapBuffersByFrames ??= new float[TapBufferMaxFrames + 1][];
+                return byFrames[frames] ??= new float[length];
+            }
+
             var buffers = tapBuffers;
             for (int i = 0; i < buffers.Length; i++)
             {
