@@ -795,7 +795,11 @@ namespace ReBuzz.FileOps
             {
                 var pTo = pgTo.ParametersList[i];
                 var pFrom = savedIndex[i] >= 0 ? pgFrom.Parameters[savedIndex[i]] : null;
-                if (pFrom != null)
+
+                // Restore the saved state only. A non-state parameter (a note, a trigger) is an event, and
+                // setting it here would send it to the machine as soon as the song has loaded. Same rule as
+                // BMXFile.CopyParameters. Songs saved by older builds hold the last value of every parameter.
+                if (pFrom != null && pTo.Flags.HasFlag(ParameterFlags.State) && pTo.Type != ParameterType.Note)
                 {
                     var val = pFrom.Values.FirstOrDefault(t => t.Track == track);
                     if (val != null)
@@ -938,14 +942,16 @@ namespace ReBuzz.FileOps
                         ppg.DefValue = p.DefValue;
                         ppg.Flags = p.Flags;
 
-                        // Values
+                        // Values. A non-state parameter has no state to save: GetValue returns the last
+                        // event it was sent (e.g. the last note played), so save NoValue instead.
+                        bool isState = p.Flags.HasFlag(ParameterFlags.State);
                         List<BMXMLParameterValue> values = new List<BMXMLParameterValue>();
                         for (int i = 0; i < g.TrackCount; i++)
                         {
                             values.Add(new BMXMLParameterValue()
                             {
                                 Track = i,
-                                Value = p.GetValue(i)
+                                Value = isState ? p.GetValue(i) : p.NoValue
                             });
                         }
                         ppg.Values = values.ToArray();
