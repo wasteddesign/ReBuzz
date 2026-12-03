@@ -24,14 +24,14 @@
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
-            <Border Grid.Row="0" Name="borderEditor" Visibility="Collapsed">
+            <local:AutomationLeafBorder Grid.Row="0" x:Name="borderEditor" Visibility="Collapsed">
                 <Grid Name="editorGrid">
                 </Grid>
-            </Border>
-            <Border Grid.Row="1" Name="borderMachineView" Visibility="Collapsed">
-            </Border>
-            <Border Grid.Row="2" Name="borderSequenceEditor" Visibility="Collapsed">
-            </Border>
+            </local:AutomationLeafBorder>
+            <local:AutomationLeafBorder Grid.Row="1" x:Name="borderMachineView" Visibility="Collapsed">
+            </local:AutomationLeafBorder>
+            <local:AutomationLeafBorder Grid.Row="2" x:Name="borderSequenceEditor" Visibility="Collapsed">
+            </local:AutomationLeafBorder>
             <Border Grid.Row="3" Name="borderWavetable" Visibility="Collapsed">
             </Border>
             <Border Grid.Row="4" Name="borderInfo" Visibility="Collapsed">
