@@ -22,6 +22,7 @@
     <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
     <Platforms>AnyCPU;x64</Platforms>
     <UseWindowsThreadPool>true</UseWindowsThreadPool>
+    <TieredCompilationQuickJit>false</TieredCompilationQuickJit>
 	<CETCompat>false</CETCompat>
 	<IntermediateOutputPath>$(SolutionDir)build\$(Configuration)\$(Platform)\ReBuzz\obj</IntermediateOutputPath>
   <OutputPath>$(SolutionDir)bin\$(Configuration)\$(Platform)</OutputPath>
