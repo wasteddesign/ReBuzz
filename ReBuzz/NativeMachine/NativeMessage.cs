@@ -69,6 +69,23 @@ namespace ReBuzz.NativeMachine
         readonly List<byte> sendMessageData = new List<byte>();
         private int sendMessageDataoffset;
         byte[] receaveMessageTable;
+        int receaveMessageLength;
+
+        // The reply to every message used to be copied into a new array (ToArray). An audio Work
+        // reply carries the whole sample block, about 2 KB, so each native machine produced some
+        // 400 KB of garbage per second. The reply is copied into this buffer instead; it only
+        // grows.
+        byte[] receaveReplyBuffer = new byte[4096];
+
+        void SetReceivedReply(List<byte> data)
+        {
+            int count = data.Count;
+            if (receaveReplyBuffer.Length < count)
+                receaveReplyBuffer = new byte[Math.Max(count, receaveReplyBuffer.Length * 2)];
+            CollectionsMarshal.AsSpan(data).CopyTo(receaveReplyBuffer);
+            receaveMessageTable = receaveReplyBuffer;
+            receaveMessageLength = count;
+        }
 
         readonly MessageContent messageContent = new MessageContent();
 
@@ -214,7 +231,7 @@ namespace ReBuzz.NativeMachine
                 }
             }
 
-            receaveMessageTable = msg.ReceaveMessageData.ToArray();
+            SetReceivedReply(msg.ReceaveMessageData);
             return msg;
         }
 
@@ -403,6 +420,7 @@ namespace ReBuzz.NativeMachine
             //lock (hostMessageLock)
             {
                 this.receaveMessageTable = msg.ReceaveMessageData.ToArray();
+                this.receaveMessageLength = this.receaveMessageTable.Length;
                 offset = 0;
                 HostMessages uiMessageID = (HostMessages)GetMessageData<int>();
                 switch (uiMessageID)
@@ -1509,7 +1527,7 @@ namespace ReBuzz.NativeMachine
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public byte[] GetData()
         {
-            return receaveMessageTable.ToArray();
+            return receaveMessageTable.AsSpan(0, receaveMessageLength).ToArray();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
