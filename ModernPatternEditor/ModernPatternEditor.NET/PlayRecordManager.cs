@@ -103,7 +103,7 @@ namespace WDE.ModernPatternEditor
         // FireCollectedEvents reads it synchronously.
         readonly List<CollectedEventState> collectEvents = new List<CollectedEventState>();
 
-        internal void Play(SongTime songTime)
+        internal void Play(SongTime songTime, bool tickStart = false)
         {
             // Play runs inside machine Work for every machine's editor at each subtick, so it
             // avoids allocating: same sequences, in the same order, as GetPlayingSequences,
@@ -125,12 +125,25 @@ namespace WDE.ModernPatternEditor
 
                 if (playPosition != -1 && pat != null)
                 {
+                    // The window played below is [previous, playPosition). At the first chunk of a tick
+                    // the position is exactly on the row, so the row's own events were left for the next
+                    // call, one subtick (or one to two chunks) into the row. Take them now: move the
+                    // exclusive end one unit past the row start. The next call starts from there, so
+                    // nothing is played twice.
+                    if (tickStart && playPosition % PatternEvent.TimeBase == 0)
+                        playPosition++;
+
                     if (!playInfoDictionary.TryGetValue(seq, out PlayInfo playInfo))
                     {
                         playInfo = new PlayInfo();
                         playInfoDictionary[seq] = playInfo;
                     }
                     int prevPlayPos = playInfo.PreviousPosition;
+
+                    // Row start already played and the position has not moved past it yet (only at very
+                    // slow tempos). Without this the code below would take it for a wrap to the pattern start.
+                    if (prevPlayPos == playPosition + 1)
+                        continue;
 
                     // If the change is more than a TimeBase, then make sure prevPlayPos is the previous tick
                     if ((pat.Length * PatternEvent.TimeBase + playPosition - prevPlayPos) % (pat.Length * PatternEvent.TimeBase) > PatternEvent.TimeBase)

@@ -40,7 +40,8 @@ namespace WDE.ModernPatternEditor
         {
             songTime.PosInSubTick = host.SubTickInfo.PosInSubTick;
 
-            ModernPatternEditor.Work(songTime);
+            // First chunk of a tick: the editor plays the row's own events now (see PlayRecordManager.Play).
+            ModernPatternEditor.Work(songTime, host.MasterInfo.PosInTick == 0);
         }
 
         public void ImportFinished(IDictionary<string, string> machineNameMap)
