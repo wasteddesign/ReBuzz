@@ -1,6 +1,7 @@
 using BuzzGUI.Common;
 using BuzzGUI.Interfaces;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.ComponentModel;
 using System.Runtime.InteropServices;
@@ -163,23 +164,54 @@ namespace BuzzGUI.MachineView
         public VUMeterLevels VUMeterLevel { get; } = new VUMeterLevels();
 
         VUMeter meterData = new();
-        DispatcherTimer dtVUMeter = new();
+
+        // One timer redraws the meters of every wire. A timer per wire meant a few hundred
+        // separate dispatcher operations 30 times a second in a large song.
+        static readonly List<Connection> meteredConnections = new();
+        static DispatcherTimer sharedVUMeterTimer;
+        bool vuMeterActive;
+
+        static void SharedVUMeterTimer_Tick(object? sender, EventArgs e)
+        {
+            // Backwards, so a wire that goes away during an update does not upset the walk.
+            for (int i = meteredConnections.Count - 1; i >= 0; i--)
+            {
+                if (i < meteredConnections.Count)
+                    meteredConnections[i].UpdateVUMeter();
+            }
+        }
 
         Visibility vuMeterVisibility = Visibility.Collapsed;
         public Visibility VUMeterVisibility { get => vuMeterVisibility; set { vuMeterVisibility = value; PropertyChanged.Raise(this, "VUMeterVisibility"); } }
         void SetVuMeterEvents()
         {
-            dtVUMeter.Tick += DtVUMeter_Tick;
-            dtVUMeter.Start();
-            MachineConnection?.Tap += MachineConnection_Tap;
+            if (!vuMeterActive)
+            {
+                vuMeterActive = true;
+                meteredConnections.Add(this);
+                if (sharedVUMeterTimer == null)
+                {
+                    sharedVUMeterTimer = new DispatcherTimer();
+                    sharedVUMeterTimer.Interval = TimeSpan.FromMilliseconds(1000 / 30);
+                    sharedVUMeterTimer.Tick += SharedVUMeterTimer_Tick;
+                }
+                if (!sharedVUMeterTimer.IsEnabled)
+                    sharedVUMeterTimer.Start();
+                MachineConnection?.Tap += MachineConnection_Tap;
+            }
 
             VUMeterVisibility = Visibility.Visible;
         }
 
         void ClearVuMeterEvents()
         {
-            dtVUMeter.Tick -= DtVUMeter_Tick;
-            dtVUMeter.Stop();
+            if (vuMeterActive)
+            {
+                vuMeterActive = false;
+                meteredConnections.Remove(this);
+                if (meteredConnections.Count == 0)
+                    sharedVUMeterTimer?.Stop();
+            }
             MachineConnection?.Tap -= MachineConnection_Tap;
 
             VUMeterVisibility = Visibility.Collapsed;
@@ -190,7 +222,7 @@ namespace BuzzGUI.MachineView
             meterData.UpdateMax(buf, stereo, s);
         }
 
-        private void DtVUMeter_Tick(object? sender, EventArgs e)
+        void UpdateVUMeter()
         {
             var lr = meterData.GetLevels();
             double left = lr.Item1;
@@ -216,8 +248,6 @@ namespace BuzzGUI.MachineView
             DestinationPlugInfo = new PlugInfo();
             DestinationPlugInfo.Connection = this;
             DestinationPlugInfo.Machine = dst;
-
-            dtVUMeter.Interval = TimeSpan.FromMilliseconds(1000 / 30);
 
             machineView.Settings.PropertyChanged += Settings_PropertyChanged;
 

@@ -60,6 +60,48 @@ namespace ReBuzzTests
         }
 
         [Test]
+        public void TapBufferIsReusedForEveryChunkSize()
+        {
+            var conn = NewConnection();
+            var seen = new List<float[]>();
+            conn.Tap += (buf, stereo, time) => seen.Add(buf);
+
+            // The remainder at the end of a driver buffer drifts, so every size up to a
+            // full chunk turns up sooner or later. Coming back to a size must not allocate.
+            var s = Ramp(256, 0);
+            for (int pass = 0; pass < 2; pass++)
+                for (int n = 1; n <= 256; n++)
+                    conn.DoTap(s, n, true, new SongTime());
+
+            seen.Should().HaveCount(512);
+            for (int n = 1; n <= 256; n++)
+            {
+                seen[n - 1].Length.Should().Be(n * 2);
+                seen[256 + n - 1].Should().BeSameAs(seen[n - 1]);
+            }
+        }
+
+        [Test]
+        public void TapBufferHoldsThisCallsSamplesWhenConnectionsShareAThread()
+        {
+            var first = NewConnection();
+            var second = NewConnection();
+            var received = new List<float[]>();
+            first.Tap += (buf, stereo, time) => received.Add((float[])buf.Clone());
+            second.Tap += (buf, stereo, time) => received.Add((float[])buf.Clone());
+
+            var a = Ramp(256, 1);
+            var b = Ramp(256, 1000);
+            first.DoTap(a, 256, true, new SongTime());
+            second.DoTap(b, 256, true, new SongTime());
+            first.DoTap(a, 256, true, new SongTime());
+
+            received[0].Should().Equal(Interleaved(a, 256));
+            received[1].Should().Equal(Interleaved(b, 256));
+            received[2].Should().Equal(Interleaved(a, 256));
+        }
+
+        [Test]
         public void NoTapSubscriberDoesNothing()
         {
             var conn = NewConnection();
