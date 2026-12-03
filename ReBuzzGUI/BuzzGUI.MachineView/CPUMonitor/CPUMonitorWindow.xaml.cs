@@ -59,6 +59,10 @@ namespace BuzzGUI.MachineView.CPUMonitor
             const double BarScale = 0.25;       // the full bar is 25% of one chunk's time budget
             const double Smoothing = 0.3;
 
+            // A sort key follows its reading only once the reading has moved away from it
+            // by more than this share of the key (or the floor given for the column).
+            const double SortBand = 0.10;
+
             const long MinCallsForPercentile = 200;
 
             MachinePerformanceData perfData;
@@ -97,6 +101,32 @@ namespace BuzzGUI.MachineView.CPUMonitor
             public double PeakTickOpacity { get; private set; }
             public FontWeight PeakFontWeight { get; private set; } = FontWeights.Normal;
             public double RowOpacity { get; private set; } = 1.0;
+
+            // What the list is sorted on. The readings themselves jitter with every update,
+            // and with live sorting each change of order makes the ListView throw a row's
+            // visuals away and build them again: templates, bindings and text layout for
+            // every row that moves, several rows per update with a hundred machines. That
+            // was more than half of everything the process allocated while the window was
+            // open. The keys stand still while a reading stays near them, so a row only
+            // moves when its reading has really changed. While a song plays the readings do
+            // change, so the keys are also only brought up to date every SortKeyUpdates
+            // updates of the window: the numbers stay current, the order follows in steps.
+            double cpuUsageSort;
+            double avgMicrosSort;
+            double peakMicrosSort;
+            double allocRateSort;
+            public double CPUUsageSort { get { return cpuUsageSort; } }
+            public double AvgMicrosSort { get { return avgMicrosSort; } }
+            public double PeakMicrosSort { get { return peakMicrosSort; } }
+            public double AllocRateSort { get { return allocRateSort; } }
+
+            static bool FollowSortKey(ref double key, double value, double floor)
+            {
+                double band = Math.Max(floor, Math.Abs(key) * SortBand);
+                if (Math.Abs(value - key) <= band) return false;
+                key = value;
+                return true;
+            }
 
             public MachineVM(IMachine m)
             {
@@ -149,7 +179,7 @@ namespace BuzzGUI.MachineView.CPUMonitor
                 return 0;
             }
 
-            internal void Update(long dt, int sampleRate)
+            internal void Update(long dt, int sampleRate, bool followSortKeys)
             {
                 var newpd = Machine.PerformanceData;
                 if (newpd == null) return;
@@ -197,19 +227,30 @@ namespace BuzzGUI.MachineView.CPUMonitor
                 bool spiky = peakShare >= 0.10 && peakMicros >= 3 * avgMicros;
                 string state = Machine.IsMuted ? "muted" : Machine.IsBypassed ? "bypassed" : ds == 0 ? "idle" : "";
 
-                // The unrounded values are kept for smoothing; the sortable properties
-                // and the strings follow them at display resolution.
+                // The unrounded values are kept for smoothing; the strings follow them
+                // at display resolution and the sort keys follow them in steps.
                 CPUUsage = cpuUsage;
                 AvgMicros = avgMicros;
                 PeakMicros = peakMicros;
                 AllocRate = allocRate;
+
+                if (followSortKeys)
+                {
+                    if (FollowSortKey(ref cpuUsageSort, cpuUsage, 0.05))
+                        PropertyChanged.Raise(this, "CPUUsageSort");
+                    if (FollowSortKey(ref avgMicrosSort, avgMicros, 2.0))
+                        PropertyChanged.Raise(this, "AvgMicrosSort");
+                    if (FollowSortKey(ref peakMicrosSort, peakMicros, 2.0))
+                        PropertyChanged.Raise(this, "PeakMicrosSort");
+                    if (FollowSortKey(ref allocRateSort, allocRate, 2.0))
+                        PropertyChanged.Raise(this, "AllocRateSort");
+                }
 
                 long usageTenths = (long)Math.Round(cpuUsage * 10.0);
                 if (usageTenths != shownUsageTenths)
                 {
                     shownUsageTenths = usageTenths;
                     CPUUsageString = string.Format("{0:F1}%", usageTenths / 10.0);
-                    PropertyChanged.Raise(this, "CPUUsage");
                     PropertyChanged.Raise(this, "CPUUsageString");
                 }
 
@@ -218,7 +259,6 @@ namespace BuzzGUI.MachineView.CPUMonitor
                 {
                     shownAvgMicros = avgWhole;
                     AvgMicrosString = avgWhole >= 0 ? avgWhole.ToString() : "–";
-                    PropertyChanged.Raise(this, "AvgMicros");
                     PropertyChanged.Raise(this, "AvgMicrosString");
                 }
 
@@ -228,7 +268,6 @@ namespace BuzzGUI.MachineView.CPUMonitor
                     shownPeakMicros = peakWhole;
                     PeakMicrosString = peakWhole >= 0 ? peakWhole.ToString() : "–";
                     PeakTickOpacity = peakWhole >= 0 ? 1.0 : 0.0;
-                    PropertyChanged.Raise(this, "PeakMicros");
                     PropertyChanged.Raise(this, "PeakMicrosString");
                     PropertyChanged.Raise(this, "PeakTickOpacity");
                 }
@@ -238,7 +277,6 @@ namespace BuzzGUI.MachineView.CPUMonitor
                 {
                     shownAllocRate = allocWhole;
                     AllocRateString = allocWhole.ToString();
-                    PropertyChanged.Raise(this, "AllocRate");
                     PropertyChanged.Raise(this, "AllocRateString");
                 }
 
@@ -320,6 +358,10 @@ namespace BuzzGUI.MachineView.CPUMonitor
 
         DispatcherTimer timer;
         BuzzPerformanceData buzzPerfData;
+
+        // The rows' sort keys follow the readings on every this many updates (2 s)
+        const int SortKeyUpdates = 8;
+        int sortKeyCountdown;
 
         double totalUsage;
         bool hasTotalUsage;
@@ -430,7 +472,8 @@ namespace BuzzGUI.MachineView.CPUMonitor
                 // Baseline only. The peaks in this snapshot cover an unknown stretch of time.
                 buzzPerfData = newpd;
                 foreach (var m in machines)
-                    m.Update(0, sampleRate);
+                    m.Update(0, sampleRate, false);
+                sortKeyCountdown = 0;
                 ResetPeaks(newpd.DeadlineMissCount);
                 UpdateContext(buzz, sampleRate);
                 return;
@@ -438,8 +481,12 @@ namespace BuzzGUI.MachineView.CPUMonitor
 
             long dt = newpd.PerformanceCount - buzzPerfData.PerformanceCount;
 
+            bool followSortKeys = --sortKeyCountdown <= 0;
+            if (followSortKeys)
+                sortKeyCountdown = SortKeyUpdates;
+
             foreach (var m in machines)
-                m.Update(dt, sampleRate);
+                m.Update(dt, sampleRate, followSortKeys);
 
             if (dt > 0)
             {
@@ -659,13 +706,16 @@ namespace BuzzGUI.MachineView.CPUMonitor
             sortColumn = column;
             sortAdorner = new SortAdorner(sortColumn, newDir);
             AdornerLayer.GetAdornerLayer(sortColumn).Add(sortAdorner);
-            listView.Items.SortDescriptions.Add(new SortDescription(field, newDir));
+
+            // Readings are sorted on their stepped keys (see MachineVM), names as they are
+            var sortField = field == "Name" ? field : field + "Sort";
+            listView.Items.SortDescriptions.Add(new SortDescription(sortField, newDir));
 
             // Keep the order current as the readings change
             if (listView.Items.CanChangeLiveSorting)
             {
                 listView.Items.LiveSortingProperties.Clear();
-                listView.Items.LiveSortingProperties.Add(field);
+                listView.Items.LiveSortingProperties.Add(sortField);
                 listView.Items.IsLiveSorting = true;
             }
         }
