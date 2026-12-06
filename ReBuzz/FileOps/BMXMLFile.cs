@@ -113,6 +113,36 @@ namespace ReBuzz.FileOps
             }
         }
 
+        /// <summary>
+        /// Orders saved connections so that each destination machine rebuilds its
+        /// inputs in destination-channel order.
+        ///
+        /// Connections are written in machine-list order (the save walks
+        /// MachinesList taking each machine's AllInputs and AllOutputs), so the
+        /// stored order depends on where the source machine happens to sit in that
+        /// list rather than on which input it feeds. The load recreates them in
+        /// file order and ParameterGroup.AddInputs appends each one to the Input
+        /// group at the current TrackCount, so a multi-channel destination came
+        /// back with its Amp/Pan rows in a different order than it was wired.
+        ///
+        /// Sorting is stable, and every connection into a single-channel machine
+        /// ties on channel 0, so those destinations keep the order they had.
+        /// </summary>
+        internal static IEnumerable<BMXMLMachineConnection> OrderConnectionsForLoad(
+            IEnumerable<BMXMLMachineConnection> connections)
+        {
+            return connections
+                .OrderBy(c => c.Destination, StringComparer.Ordinal)
+                .ThenBy(LowestDestinationChannel);
+        }
+
+        private static int LowestDestinationChannel(BMXMLMachineConnection c)
+        {
+            return c.DestinationChannels != null && c.DestinationChannels.Count > 0
+                ? c.DestinationChannels.Min()
+                : c.DestinationChannel;
+        }
+
         private void LoadSongData(BMXMLSong songData, float xOffset, float yOffset, bool import)
         {
             subSections.Clear();
@@ -364,7 +394,7 @@ namespace ReBuzz.FileOps
 
             // Load connections
             FileOpsEvent(FileEventType.StatusUpdate, "Load Connections...");
-            foreach (var cData in songData.MachineConnections)
+            foreach (var cData in OrderConnectionsForLoad(songData.MachineConnections))
             {
                 MachineCore machineFrom = buzz.SongCore.MachinesList.FirstOrDefault(m => m.Name == GetImportedName(XmlConvert.DecodeName(cData.Source)));
                 MachineCore machineTo = buzz.SongCore.MachinesList.FirstOrDefault(m => m.Name == GetImportedName(XmlConvert.DecodeName(cData.Destination)));
