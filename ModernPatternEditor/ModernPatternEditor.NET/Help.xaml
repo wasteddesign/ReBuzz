@@ -288,6 +288,14 @@
                         <TableCell>
                             <Paragraph>Write machine state</Paragraph>
                         </TableCell>
+                    </TableRow>
+                    <TableRow>
+                        <TableCell>
+                            <Paragraph>Ctrl+F</Paragraph>
+                        </TableCell>
+                        <TableCell>
+                            <Paragraph>Search and replace values of the column under the cursor</Paragraph>
+                        </TableCell>
                     </TableRow>                    
                     <TableRow>
                         <TableCell>
