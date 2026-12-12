@@ -115,6 +115,7 @@
 						<MenuItem Header="Rotate Forward" InputGestureText="Ctrl+W" Command="{Binding RotateCommandUp}"/>
                         <MenuItem Header="Rotate Backward" InputGestureText="Ctrl+Shift+W" Command="{Binding RotateCommandDown}"/>
 						<MenuItem Header="Write State" InputGestureText="Ctrl+T" Command="{Binding WriteStateCommand}"/>
+						<MenuItem Header="Search and Replace..." InputGestureText="Ctrl+F" Command="{Binding SearchReplaceCommand}"/>
 						<Separator/>
 						<MenuItem Header="_Undo" InputGestureText="Ctrl+Z" Command="{Binding UndoCommand}"/>
 						<MenuItem Header="_Redo" InputGestureText="Ctrl+Y" Command="{Binding RedoCommand}"/>

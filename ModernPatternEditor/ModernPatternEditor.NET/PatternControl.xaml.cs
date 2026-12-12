@@ -348,6 +348,7 @@ namespace WDE.ModernPatternEditor
         public ICommand WriteStateCommand { get; private set; }
         public ICommand InterpolateLinearCommand { get; private set; }
         public ICommand InterpolateExpCommand { get; private set; }
+        public ICommand SearchReplaceCommand { get; private set; }
 
 
         public PatternEditor Editor { get; set; }
@@ -595,6 +596,11 @@ namespace WDE.ModernPatternEditor
                         WriteState();
                         e.Handled = true;
                     }
+                    else if (e.Key == Key.F)
+                    {
+                        ShowSearchReplace();
+                        e.Handled = true;
+                    }
                     else if (e.Key >= Key.NumPad0 && e.Key <= Key.NumPad9)
                     {
                         int n = e.Key - Key.NumPad0;
@@ -768,6 +774,12 @@ namespace WDE.ModernPatternEditor
                 {
                     Editor.ShowPatternProperties();
                 }
+            };
+
+            SearchReplaceCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => pattern != null && pattern.ColumnSets.Count > 0,
+                ExecuteDelegate = x => { ShowSearchReplace(); }
             };
 
             CutCommand = new SimpleCommand
@@ -1004,6 +1016,42 @@ namespace WDE.ModernPatternEditor
 
             MPEPattern mpePattern = Editor.MPEPatternsDB.GetMPEPattern(Pattern.Pattern);
             DoAction(new MPERotateAction(mpePattern, s, down));
+        }
+
+        void ShowSearchReplace()
+        {
+            if (pattern == null || pattern.ColumnSets.Count == 0)
+                return;
+
+            var cursor = pattern.CursorPosition;
+            var parameterColumn = cursor.ParameterColumn;
+            if (parameterColumn == null)
+                return;
+
+            MPEPattern mpePattern = Editor.MPEPatternsDB.GetMPEPattern(pattern.Pattern);
+            var target = mpePattern.GetColumn(parameterColumn.PatternColumn);
+            if (target == null || target.Parameter == null)
+                return;
+
+            // Start with the value under the cursor, if there is one.
+            int cursorTime = parameterColumn.GetDigitTime(cursor);
+            int cursorValue = target.GetEvents(cursorTime, cursorTime + 1).Select(ev => ev.Value).DefaultIfEmpty(-1).First();
+
+            var window = new SearchReplaceWindow(Editor, pattern, pattern.Selection, target, cursorValue);
+            var source = PresentationSource.FromVisual(this) as System.Windows.Interop.HwndSource;
+            if (source != null)
+                new System.Windows.Interop.WindowInteropHelper(window).Owner = source.Handle;
+
+            if (window.ShowDialog() != true || window.ReplaceActions.Count == 0)
+                return;
+
+            using (new ActionGroup(Editor.EditContext.ActionStack))
+            {
+                foreach (var action in window.ReplaceActions)
+                    Editor.EditContext.ActionStack.Do(action);
+            }
+
+            Global.Buzz.DCWriteLine("{statusbar}Search and Replace: " + window.ReplacedCount + " values replaced.");
         }
 
         private void ShiftValues(int delta)
