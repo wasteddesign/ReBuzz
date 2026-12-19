@@ -265,8 +265,10 @@ namespace WDE.ModernPatternEditor.MPEStructures
             {
                 var c2 = (ParameterColumn)c;
                 var parameter = c2.PatternColumn.Parameter;
-                
-                ParameterTrack pt = new ParameterTrack() { parameter = parameter, track = c2.PatternColumn.Track };
+
+                ParameterTrack pt;
+                pt.parameter = parameter;
+                pt.track = c2.PatternColumn.Track;
                 ParamterMuted[pt] = pcs.Muted;
             }
         }
@@ -274,9 +276,26 @@ namespace WDE.ModernPatternEditor.MPEStructures
         internal bool IsColumnMuted(IParameter parameter, int paramTrack)
         {
             bool ret = false;
-            ParameterTrack pt = new ParameterTrack() { parameter = parameter, track = paramTrack };
+            ParameterTrack pt;
+            
+            pt.parameter = parameter;
+            pt.track = paramTrack;
             if (ParamterMuted.TryGetValue(pt, out bool muted))
                 ret = muted;
+
+            return ret;
+        }
+
+        internal bool IsColumnSetMuted(ParameterColumnSet pcs)
+        {
+            bool ret = false;
+            if (pcs.Columns.Count > 0)
+            {
+                var c2 = (ParameterColumn)pcs.Columns[0];
+                var parameter = c2.PatternColumn.Parameter;
+                int paramTrack = c2.PatternColumn.Track;
+                ret = IsColumnMuted(parameter, paramTrack);
+            }
 
             return ret;
         }
