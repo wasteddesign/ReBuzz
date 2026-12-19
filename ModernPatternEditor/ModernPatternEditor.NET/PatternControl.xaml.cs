@@ -181,6 +181,11 @@ namespace WDE.ModernPatternEditor
                 setgrid.RowDefinitions.Add(new RowDefinition() { Height = GridLength.Auto });
 
                 var setlabel = new TextBlock() { Text = e.ColumnSet.Label, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = TryFindResource("ColumnSetLabelBrush") as Brush };
+
+                var pcs = (ParameterColumnSet)e.ColumnSet;
+                bool muted = Editor.MPEPatternsDB.IsColumnSetMuted(pcs);
+                SetColumnSetLabelMuted(muted, setlabel, hlbrushMuted);
+
                 var setvb = new Viewbox { Child = setlabel, Margin = new Thickness(2), StretchDirection = StretchDirection.DownOnly };
                 var setborder = new Border { MaxWidth = e.ExtentWidth, Height = 34, Margin = new Thickness(0, 0, ColumnSetGap, 0), Child = setvb, Background = Brushes.Transparent, CornerRadius = new CornerRadius(3, 3, 3, 3) };
                 setborder.MouseEnter += (sender, ea) => { setborder.Background = hlbrush; };
@@ -192,14 +197,7 @@ namespace WDE.ModernPatternEditor
                         var pcs = (ParameterColumnSet)e.ColumnSet;
                         pcs.Muted = !pcs.Muted;
 
-                        if (pcs.Muted)
-                        {
-                            setlabel.Foreground = hlbrushMuted;
-                        }
-                        else
-                        {
-                            setlabel.Foreground = TryFindResource("ColumnSetLabelBrush") as Brush;
-                        }
+                        SetColumnSetLabelMuted(pcs.Muted, setlabel, hlbrushMuted);
 
                         Editor.MPEPatternsDB.SetColumnsMuteFlag(pcs);
                     }
@@ -326,6 +324,18 @@ namespace WDE.ModernPatternEditor
             }
 
             headerSV.Content = setpanel;
+        }
+
+        void SetColumnSetLabelMuted(bool muted, TextBlock setlabel, Brush hlbrushMuted)
+        {
+            if (muted)
+            {
+                setlabel.Foreground = hlbrushMuted;
+            }
+            else
+            {
+                setlabel.Foreground = TryFindResource("ColumnSetLabelBrush") as Brush;
+            }
         }
 
         public ICommand PropertiesCommand { get; private set; }
