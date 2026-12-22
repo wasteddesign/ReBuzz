@@ -269,13 +269,14 @@ namespace ReBuzz.Core
                         {
                             case WaveFormat.Int16:
                                 {
-                                    short sample = (short)(source[j] * mul);
+                                    // Clip, or +1.0 and above would wrap around to negative values
+                                    short sample = (short)Math.Clamp(source[j] * mul, -32768.0f, 32767.0f);
                                     Unsafe.WriteUnaligned(ref buffer[bufferIndex], sample);
                                 }
                                 break;
                             case WaveFormat.Int24:
                                 {
-                                    int sample = (int)(source[j] * mul);
+                                    int sample = (int)Math.Clamp(source[j] * mul, -8388608.0f, 8388607.0f);
                                     buffer[bufferIndex] = (byte)(sample & 0xFF);
                                     buffer[bufferIndex + 1] = (byte)((sample >> 8) & 0xFF);
                                     buffer[bufferIndex + 2] = (byte)((sample >> 16) & 0xFF);
