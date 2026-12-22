@@ -261,7 +261,7 @@ namespace ReBuzz.Core
                     if (j >= input.Length)
                         return;
 
-                    if (bufferIndex < 0 || bufferIndex + bytesPerSample >= bufferSize)
+                    if (bufferIndex < 0 || bufferIndex + bytesPerSample > bufferSize)
                         return;
                     else
                     {
