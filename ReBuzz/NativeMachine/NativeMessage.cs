@@ -80,6 +80,14 @@ namespace ReBuzz.NativeMachine
         void SetReceivedReply(List<byte> data)
         {
             int count = data.Count;
+            if (count == 0)
+            {
+                // A machine that crashes while handling a message leaves an empty reply. Reading
+                // it must fail, not return what is left of the previous reply in the buffer.
+                receaveMessageTable = [];
+                receaveMessageLength = 0;
+                return;
+            }
             if (receaveReplyBuffer.Length < count)
                 receaveReplyBuffer = new byte[Math.Max(count, receaveReplyBuffer.Length * 2)];
             CollectionsMarshal.AsSpan(data).CopyTo(receaveReplyBuffer);
@@ -1481,17 +1489,26 @@ namespace ReBuzz.NativeMachine
             }
         }
 
+        // The buffer can be longer than the message, so check against the message length
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private byte GetReceivedByte(int index)
+        {
+            if (index >= receaveMessageLength)
+                throw new IndexOutOfRangeException();
+            return receaveMessageTable[index];
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public byte GetMessageByte()
         {
-            byte res = receaveMessageTable[offset];
+            byte res = GetReceivedByte(offset);
             offset += 1;
             return res;
         }
 
         public bool GetMessageBool()
         {
-            byte res = receaveMessageTable[offset];
+            byte res = GetReceivedByte(offset);
             offset += 1;
             return res == 1;
         }
@@ -1502,7 +1519,7 @@ namespace ReBuzz.NativeMachine
             string ret = "";
             while (true)
             {
-                byte c = receaveMessageTable[offset];
+                byte c = GetReceivedByte(offset);
 
                 if (c == 0)
                     break;
