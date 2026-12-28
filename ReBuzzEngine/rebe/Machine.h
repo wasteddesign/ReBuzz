@@ -34,6 +34,9 @@ public:
 	CMachine(MachineDLL &dll)
 	{
 		pTemplate = &dll;
+		pInterfaceEx = NoInterfaceEx();
+		pInterfaceNext = NULL;
+		numTracks = 0;
 		pInterface = dll.CreateMI();
 		mdkImpl = NULL;
 
@@ -50,6 +53,8 @@ public:
 	{
 		pTemplate = NULL;
 		pInterface = NULL;
+		pInterfaceEx = NoInterfaceEx();
+		pInterfaceNext = NULL;
 		mdkImpl = NULL;
 		numTracks = 0;
 
@@ -105,6 +110,15 @@ public:
 	}
 
 	bool CallbackDebugging() const { return false; }
+
+	// Machines built for old interface versions never call SetMachineInterfaceEx. Without a
+	// default, pInterfaceEx was whatever the heap held, and a call through it jumped anywhere.
+	// Every function of the base class does nothing.
+	static CMachineInterfaceEx *NoInterfaceEx()
+	{
+		static CMachineInterfaceEx none;
+		return &none;
+	}
 
 	void SetnumTracks(int n)
 	{
