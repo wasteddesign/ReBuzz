@@ -25,6 +25,7 @@ namespace ReBuzz.Audio.Engine
         int threadBufferWriteOffset = 0;
         int threadBufferFillLevel = 0;
         int threadBufferReadOffset = 0;
+        private volatile bool clearRequested;
         private int fillBufferNeed;
         private readonly int outputChannels;
         private readonly int threadBufferSize;
@@ -102,6 +103,7 @@ namespace ReBuzz.Audio.Engine
             {
                 lock (bufferLock)
                 {
+                    ApplyPendingClear();
                     int readSize = threadBuffer.Length - threadBufferFillLevel;
                     if (readSize > 0)
                     {
@@ -118,8 +120,23 @@ namespace ReBuzz.Audio.Engine
 
         MultimediaTimer multimediaTimer;
 
+        // Called from any thread, for example the UI thread when a song is closed. Resetting
+        // the offsets here, while Read is copying, left threadBufferFillLevel negative: the
+        // fill thread then asked for more than fillBuffer holds and ReadWork threw
+        // IndexOutOfRangeException. So only ask for the reset; the audio threads do it under
+        // bufferLock. Not a lock here, because the fill thread takes AudioLock inside bufferLock.
         public void ClearBuffer()
         {
+            clearRequested = true;
+        }
+
+        // Call with bufferLock held, before the fill level is read.
+        private void ApplyPendingClear()
+        {
+            if (!clearRequested)
+                return;
+
+            clearRequested = false;
             Array.Clear(threadBuffer, 0, threadBuffer.Length);
             fillBufferNeed = 0;
             threadBufferReadOffset = 0;
@@ -217,6 +234,7 @@ namespace ReBuzz.Audio.Engine
             {
                 lock (bufferLock)
                 {
+                    ApplyPendingClear();
                     int readCount = Math.Min(countRemaining, threadBufferFillLevel);
                     float audioOutMul = 1 / 32768.0f;
 
