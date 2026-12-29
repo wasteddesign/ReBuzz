@@ -1844,6 +1844,14 @@ namespace WDE.ModernSequenceEditorHorizontal
 
         private void patternListBox_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
         {
+            if (e.ClickCount == 1 && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                var item = ItemsControl.ContainerFromElement(patternListBox, e.OriginalSource as DependencyObject) as ListBoxItem;
+                var patternListItem = item == null ? null : item.Content as PatternListItem;
+                if (patternListItem != null)
+                    song.Buzz.SetPatternEditorPattern(patternListItem.Pattern);
+            }
+
             if (CursorRow < 0) return;
 
             if (e.ClickCount == 2 && Keyboard.Modifiers != ModifierKeys.Shift && Keyboard.Modifiers != ModifierKeys.Control)
