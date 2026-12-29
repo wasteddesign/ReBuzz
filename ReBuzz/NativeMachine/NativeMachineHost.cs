@@ -96,10 +96,12 @@ namespace ReBuzz.NativeMachine
 
             childProcess.Exited += (sender, e) =>
             {
-                if (childProcess.ExitCode != 0)
+                int exitCode = childProcess.ExitCode;
+                if (exitCode != 0)
                 {
                     if (buzz.MachineManager.IsSingleProcessMode)
                     {
+                        buzz.DCWriteLine("Shared native machine process ended, exit code 0x" + exitCode.ToString("X8"), DCLogLevel.Error);
                         foreach (var machine in buzz.Song.Machines)
                         {
                             if (!machine.DLL.IsManaged)
@@ -115,6 +117,8 @@ namespace ReBuzz.NativeMachine
                         var kv = buzz.MachineManager.NativeMachines.FirstOrDefault(nm => nm.Value == this);
 
                         var machine = kv.Key;
+                        buzz.DCWriteLine("Native machine process ended: " + (machine != null ? machine.Name + " (" + machine.DLL.Name + ")" : "machine not registered yet") +
+                            ", exit code 0x" + exitCode.ToString("X8"), DCLogLevel.Error);
                         if (machine != null)
                         {
                             machine.MachineDLL.IsCrashed = true;

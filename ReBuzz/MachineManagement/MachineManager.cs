@@ -2,6 +2,7 @@ using BuzzGUI.Common;
 using BuzzGUI.Common.Settings;
 using BuzzGUI.Interfaces;
 using BuzzGUI.ParameterWindow;
+using ReBuzz.Audio;
 using ReBuzz.Core;
 using ReBuzz.ManagedMachine;
 using ReBuzz.NativeMachine;
@@ -301,6 +302,17 @@ namespace ReBuzz.MachineManagement
             var nativeMachineHost = nativeMachines[machine];
             var uiMessage = nativeMachineHost.UIMessage;
             var audioMessage = nativeMachineHost.AudioMessage;
+
+            // The master info sent to native machines is filled in by the audio thread, which does
+            // nothing while a song loads. If it has not run yet (a song opened at startup), Init
+            // would get a sample rate of 0, and some machines divide by it or assert on it.
+            if (WorkManager.MasterInfoStruct.SamplesPerSec == 0)
+            {
+                lock (ReBuzzCore.AudioLock)
+                {
+                    WorkManager.CopyMasterInfo();
+                }
+            }
 
             if (askSkip && machine.DLL.Name.StartsWith("Polac"))
             {
