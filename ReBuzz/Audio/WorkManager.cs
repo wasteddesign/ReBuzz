@@ -79,7 +79,7 @@ namespace ReBuzz.Audio
             var masterGlobalParameters = master.ParameterGroupsList[1].ParametersList;
         }
 
-        internal void CopyMasterInfo()
+        internal static void CopyMasterInfo()
         {
             var masterInfo = ReBuzzCore.masterInfo;
             MasterInfoStruct.BeatsPerMin = masterInfo.BeatsPerMin;

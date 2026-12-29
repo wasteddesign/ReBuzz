@@ -40,6 +40,7 @@ namespace ReBuzz.Core
             public LoopType looptype;
             internal SoundFile sf;
             internal int layer;
+            internal int silentFramesAfterEnd;
         }
 
         public WavetableCore(ReBuzzCore bc)
@@ -262,7 +263,7 @@ namespace ReBuzz.Core
                         looptype = looptype,
                         layer = layer
                     };
-                    realTimeResampler.Reset(Global.Buzz.SelectedAudioDriverSampleRate, wave.Layers[layer].SampleRate <= 0 ? 44100 : wave.Layers[layer].SampleRate, wave.Layers[layer].ChannelCount);
+                    realTimeResampler.Reset(Global.Buzz.SelectedAudioDriverSampleRate, wave.Layers[layer].SampleRate <= 0 ? 44100 : wave.Layers[layer].SampleRate, PlayWaveChannels);
                 }
                 catch (Exception e)
                 {
@@ -287,7 +288,7 @@ namespace ReBuzz.Core
                         looptype = LoopType.None,
                         sf = sf
                     };
-                    realTimeResampler.Reset(Global.Buzz.SelectedAudioDriverSampleRate, sf.SampleRate, sf.ChannelCount);
+                    realTimeResampler.Reset(Global.Buzz.SelectedAudioDriverSampleRate, sf.SampleRate, PlayWaveChannels);
                 }
                 catch (Exception e)
                 {
@@ -306,6 +307,14 @@ namespace ReBuzz.Core
                 PlayWaveData = null;
             }
         }
+
+        // The preview always feeds the resampler interleaved stereo, whatever the
+        // channel count of the wave is. Mono waves are copied to both channels.
+        const int PlayWaveChannels = 2;
+
+        // Silence fed to the resampler after the end of a file, so that the last
+        // samples held inside it are played too.
+        const int PlayWaveEndSilenceFrames = 4096;
 
         RealTimeResampler realTimeResampler = new();
 
@@ -327,7 +336,12 @@ namespace ReBuzz.Core
                         while (realTimeResampler.AvailableFrames() < sampleCount)
                         {
                             if (!ReadSamplesFromFile(offset, sampleCount))
+                            {
+                                // The caller mixes the buffer regardless of the return value
+                                Array.Clear(buffer, offset, sampleCount * 2);
+                                StopPlayingWave();
                                 return false;
+                            }
 
                             realTimeResampler.FillBuffer(wavetableAudiobuffer, sampleCount);
                         }
@@ -375,8 +389,15 @@ namespace ReBuzz.Core
             {
                 int maxReadFrameCount = ReadBufferSize / sf.ChannelCount;
                 int readFrameCount = Math.Min(maxReadFrameCount, sampleCount);
-                var n = sf.ReadFloat(wavetableAudiobufferFile, readFrameCount);
-                if (n <= 0) return false;
+                int n = Math.Max(0, (int)sf.ReadFloat(wavetableAudiobufferFile, readFrameCount));
+                if (n < readFrameCount)
+                {
+                    if (PlayWaveData.silentFramesAfterEnd >= PlayWaveEndSilenceFrames)
+                        return false;
+
+                    PlayWaveData.silentFramesAfterEnd += readFrameCount - n;
+                    Array.Clear(wavetableAudiobufferFile, n * sf.ChannelCount, (readFrameCount - n) * sf.ChannelCount);
+                }
 
                 int inOffset = 0;
                 for (int j = 0; j < readFrameCount; j++)
