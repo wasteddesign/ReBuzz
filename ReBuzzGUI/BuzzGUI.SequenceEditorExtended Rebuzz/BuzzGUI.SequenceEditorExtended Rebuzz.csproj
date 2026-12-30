@@ -28,6 +28,7 @@
       </Aliases>
     </ProjectReference>
     <ProjectReference Include="..\BuzzGUI.Interfaces\BuzzGUI.Interfaces.csproj" />
+    <ProjectReference Include="..\ModernSequenceEditor.Interfaces\ModernSequenceEditor.Interfaces.csproj" />
   </ItemGroup>
   
   <Target Name="ForcePerformRestore" AfterTargets="BeforeBuild">	
