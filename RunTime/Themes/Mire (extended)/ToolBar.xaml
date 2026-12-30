@@ -16,15 +16,33 @@
         <ResourceDictionary>
         
 		<Style TargetType="{x:Type Image}" x:Key="ButtonImageStyle">
-            <Style.Triggers>
-              <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Button}, AncestorLevel=1}, Path=IsEnabled}" Value="False">
-                <Setter Property="Opacity" Value="0.25"></Setter>
-              </DataTrigger>
+			<Style.Triggers>
+			  <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Button}, AncestorLevel=1}, Path=IsEnabled}" Value="False">
+				<Setter Property="Opacity" Value="0.25"></Setter>
+			  </DataTrigger>
 
 			  </Style.Triggers>
 			  <Setter Property="Height" Value="18"></Setter>
 			  <Setter Property="Width" Value="18"></Setter>
 		</Style>
+
+			<Style x:Key="ModifiedSaveIconOverlayStyle" TargetType="{x:Type Border}">
+				<Setter Property="Background" Value="LightCoral"/>
+				<Setter Property="Visibility" Value="Collapsed"/>
+				<Setter Property="OpacityMask">
+					<Setter.Value>
+						<ImageBrush ImageSource="gfx/button_save.png"/>
+					</Setter.Value>
+				</Setter>
+				<Style.Triggers>
+					<DataTrigger Binding="{Binding Modified}" Value="True">
+						<Setter Property="Visibility" Value="Visible"/>
+					</DataTrigger>
+					<DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type Button}}, Path=IsEnabled}" Value="False">
+						<Setter Property="Opacity" Value="0.25"/>
+					</DataTrigger>
+				</Style.Triggers>
+			</Style>
 			
 			<Style x:Key="TransparentStyle" TargetType="{x:Type Button}">
 				<Setter Property="Template">
@@ -393,7 +411,10 @@
 
 				<Button Style="{StaticResource TransparentStyle}" Margin="0,0,2,0" VerticalAlignment="Top" HorizontalAlignment="Right"  Width="20" Height="20" Command="{Binding SaveFileCommand}">
 					<Button.Content >
-						<Image Source="gfx/button_save.png" Style="{StaticResource ButtonImageStyle}"/>
+						<Grid>
+							<Image Source="gfx/button_save.png" Style="{StaticResource ButtonImageStyle}"/>
+							<Border Style="{StaticResource ModifiedSaveIconOverlayStyle}"/>
+						</Grid>
 					</Button.Content>
 					<Button.ToolTip>Save</Button.ToolTip>
 				</Button>
