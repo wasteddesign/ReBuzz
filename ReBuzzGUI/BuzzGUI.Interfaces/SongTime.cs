@@ -14,6 +14,8 @@
         public int SubTicksPerTick;
         public int SamplesPerSubTick;
 
+        public bool Playing;            // the song was playing when these samples were made
+
         public float AverageSamplesPerTick { get { return ((60.0f * SamplesPerSec) / (BeatsPerMin * TicksPerBeat)); } }
         public int CurrentSamplesPerTick { get { return (60 * SamplesPerSec) / (BeatsPerMin * TicksPerBeat); } }
         public float TicksPerSec { get { return SamplesPerSec / (float)AverageSamplesPerTick; } }
