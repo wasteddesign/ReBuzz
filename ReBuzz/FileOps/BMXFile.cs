@@ -1525,6 +1525,7 @@ namespace ReBuzz.FileOps
                     return;
 
                 int numGroups = ReadInt(fs);
+                var loadedGroups = new List<MachineGroupCore>();
 
                 for (int i = 0; i < numGroups; i++)
                 {
@@ -1539,6 +1540,7 @@ namespace ReBuzz.FileOps
                     outputMachineName = importDictionaryNonHidden.ContainsKey(outputMachineName) ? importDictionaryNonHidden[outputMachineName] : outputMachineName;
 
                     var group = buzz.CreateMachineGroup(name, x, y);
+                    loadedGroups.Add(group);
                     group.IsGrouped = isGrouped;
                     group.MainInputMachine = songCore.Machines.FirstOrDefault(m => m.Name == inputMachineName);
                     group.MainOutputMachine = songCore.Machines.FirstOrDefault(m => m.Name == outputMachineName);
@@ -1564,6 +1566,15 @@ namespace ReBuzz.FileOps
                     if (import)
                     {
                         importAction.AddGroupMachine(group);
+                    }
+                }
+
+                // One Hide Group flag per group, after the groups. Not in songs from older versions.
+                if (fs.Position + numGroups <= (long)section.Offset + section.Size)
+                {
+                    foreach (var group in loadedGroups)
+                    {
+                        group.HideConnections = ReadByte(fs) == 1;
                     }
                 }
             }
@@ -2528,6 +2539,13 @@ namespace ReBuzz.FileOps
                     WriteFloat(ms, pos.Item2);   // Y
                 }
             }
+
+            // Hide Group flags. At the end of the section, where older versions do not read.
+            foreach (var g in song.MachineGroups)
+            {
+                WriteBool(ms, g.HideConnections);
+            }
+
             AddSection(ms.ToArray(), SectionType.MGRP);
         }
 

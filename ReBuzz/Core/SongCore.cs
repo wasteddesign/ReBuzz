@@ -682,10 +682,12 @@ namespace ReBuzz.Core
         {
             foreach (var mg in machineToGroupList.ToArray())
             {
+                // Only this group's machines: the other groups still need their positions
                 if (mg.Value == g)
+                {
                     machineToGroupList.Remove(mg.Key);
-
-                GroupedMachinePositions.Remove(mg.Key);
+                    GroupedMachinePositions.Remove(mg.Key);
+                }
             }
         }
 
@@ -777,6 +779,11 @@ namespace ReBuzz.Core
         public void GroupMachines(IMachineGroup machineGroup, bool group)
         {
             Do(new GroupMachinesAction(BuzzCore, machineGroup, group));
+        }
+
+        public void HideMachineGroupConnections(IMachineGroup machineGroup, bool hide)
+        {
+            Do(new HideMachineGroupConnectionsAction(BuzzCore, machineGroup, hide));
         }
 
         public event Action<IMachineGroup> MachineGroupAdded;

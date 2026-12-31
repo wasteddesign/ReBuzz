@@ -22,6 +22,9 @@ namespace BuzzGUI.Common.Templates
         public bool IsGrouped;
 
         [XmlAttribute]
+        public bool HideConnections;
+
+        [XmlAttribute]
         public string MainInputMachineName { get; set; }
 
         [XmlAttribute]
@@ -36,6 +39,7 @@ namespace BuzzGUI.Common.Templates
             PositionX = g.Position.Item1;
             PositionY = g.Position.Item2;
             IsGrouped = g.IsGrouped;
+            HideConnections = g.HideConnections;
 
             MainInputMachineName = g.MainInputMachine?.Name;
             MainOutputMachineName = g.MainOutputMachine?.Name;

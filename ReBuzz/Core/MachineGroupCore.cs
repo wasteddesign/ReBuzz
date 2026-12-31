@@ -21,6 +21,9 @@ namespace ReBuzz.Core
         bool isGrouped;
         public bool IsGrouped { get => isGrouped; set { isGrouped = value; PropertyChanged?.Raise(this, "IsGrouped"); } }
 
+        bool hideConnections;
+        public bool HideConnections { get => hideConnections; set { hideConnections = value; PropertyChanged?.Raise(this, "HideConnections"); } }
+
         Tuple<float, float> position = new Tuple<float, float>(0, 0);
         public Tuple<float, float> Position { get => position; set { position = value; PropertyChanged?.Raise(this, "Position"); } }
 

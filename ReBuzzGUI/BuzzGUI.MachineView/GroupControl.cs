@@ -123,7 +123,7 @@ namespace BuzzGUI.MachineView
 
         readonly MachineView view;
         
-        public string GroupText { get => MachineGroup.IsGrouped ? "Group" : "Group Open"; }
+        public string GroupText { get => !MachineGroup.IsGrouped ? "Group Open" : MachineGroup.HideConnections ? "Group Hidden" : "Group"; }
         public IList<string> MachineNames
         {
             get
@@ -163,8 +163,13 @@ namespace BuzzGUI.MachineView
                         {
                             view.GetMachineControl(m).Visibility = MachineGroup.IsGrouped ? Visibility.Collapsed : Visibility.Visible;
                         }
+                        view.UpdateConnectionVisibility(MachineGroup);
                         PropertyChanged.Raise(this, "GroupText");
                     }
+                    break;
+                case "HideConnections":
+                    view.UpdateConnectionVisibility(MachineGroup);
+                    PropertyChanged.Raise(this, "GroupText");
                     break;
             }
         }
@@ -177,6 +182,8 @@ namespace BuzzGUI.MachineView
         public ICommand UnGroupMachinesCommand { get; private set; }
         public ICommand GroupRenameCommand { get; private set; }
         public ICommand GroupDeleteCommand { get; private set; }
+        public ICommand GroupDeleteWithMachinesCommand { get; private set; }
+        public ICommand GroupHideCommand { get; private set; }
         public ICommand SetGroupInputMachineCommand { get; private set; }
         public ICommand SetGroupOutputMachineCommand { get; private set; }
 
@@ -262,6 +269,24 @@ namespace BuzzGUI.MachineView
                 }
             };
 
+            GroupDeleteWithMachinesCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => MachineGroup != null && MachineGroup.IsGrouped,
+                ExecuteDelegate = x =>
+                {
+                    view.DeleteGroupAndMachines(this);
+                }
+            };
+
+            GroupHideCommand = new SimpleCommand
+            {
+                CanExecuteDelegate = x => MachineGroup != null && MachineGroup.IsGrouped,
+                ExecuteDelegate = x =>
+                {
+                    view.Buzz.Song.HideMachineGroupConnections(MachineGroup, !MachineGroup.HideConnections);
+                }
+            };
+
             SetGroupInputMachineCommand = new SimpleCommand
             {
                 CanExecuteDelegate = x => true,
@@ -330,6 +355,7 @@ namespace BuzzGUI.MachineView
             {
                 new MenuItemVM() { Text = "Group", Command = GroupMachinesCommand },
                 new MenuItemVM() { Text = "UnGroup", Command = UnGroupMachinesCommand },
+                new MenuItemVM() { Text = "Hide Group", Command = GroupHideCommand, IsCheckable = true, IsChecked = MachineGroup.HideConnections },
                 new MenuItemVM() { Text = "Default Input", Children = availableInputs},
                 new MenuItemVM() { Text = "Default Output", Children = availableOutputs},
                 new MenuItemVM() { Text = "Mute", Command = MuteCommand, IsCheckable = true, StaysOpenOnClick = true, IsChecked = IsMuted() },
@@ -337,7 +363,8 @@ namespace BuzzGUI.MachineView
                 new MenuItemVM() { Text = "Bypass", Command = BypassCommand, IsCheckable = true, StaysOpenOnClick = true, IsChecked = IsBypassed() },
                 new MenuItemVM() { IsSeparator = true },
                 new MenuItemVM() { Text = "Rename...", Command = GroupRenameCommand, GestureText = "Ctrl+R" },
-                new MenuItemVM() { Text = "Delete",  Command = GroupDeleteCommand, GestureText = "Ctrl+D" },
+                new MenuItemVM() { Text = "Remove Group Box", Command = GroupDeleteCommand, GestureText = "Ctrl+D" },
+                new MenuItemVM() { Text = "Delete Group", Command = GroupDeleteWithMachinesCommand },
             };
 
             this.InputBindings.Add(new InputBinding(GroupRenameCommand, new KeyGesture(Key.R, ModifierKeys.Control)));

@@ -13,6 +13,11 @@ namespace BuzzGUI.Interfaces
         IMachineGraph Graph { get; }
         string Name { get; set; }
         bool IsGrouped { get; set; }
+
+        /// <summary>
+        /// Hide Group: while the group is closed, the wires of its machines are not drawn. Audio is not affected.
+        /// </summary>
+        bool HideConnections { get; set; }
         Tuple<float, float> Position { get; }
 
         IEnumerable<IMachine> Machines { get; }

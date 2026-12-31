@@ -431,6 +431,7 @@ namespace BuzzGUI.Common.Templates
                             graphGroup.CreateMachineGroup(renameGroup[g.Name], (float)p.X, (float)p.Y);
                             var newg = graphGroup.MachineGroups.Last();
                             newg.IsGrouped = g.IsGrouped;
+                            newg.HideConnections = g.HideConnections;
                             if (g.MainInputMachineName != null)
                                 newg.MainInputMachine = graph.Machines.FirstOrDefault(mg => mg.Name == rename[g.MainInputMachineName]);
                             if (g.MainOutputMachineName != null)

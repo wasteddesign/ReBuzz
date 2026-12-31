@@ -665,6 +665,7 @@ namespace ReBuzz.FileOps
                 name = name != null && importDictionaryNonHidden.ContainsKey(name) ? importDictionaryNonHidden[name] : name;
                 group.MainOutputMachine = songCore.Machines.FirstOrDefault(m => m.Name == name);
                 group.IsGrouped = isGrouped;
+                group.HideConnections = machineGroup.HideConnections;
 
                 foreach (var mgm in machineGroup.Machines)
                 {
@@ -1225,6 +1226,7 @@ namespace ReBuzz.FileOps
                 group.X = machineGroup.Position.Item1;
                 group.Y = machineGroup.Position.Item2;
                 group.IsGrouped = machineGroup.IsGrouped;
+                group.HideConnections = machineGroup.HideConnections;
                 group.MainInputMachineName = machineGroup.MainInputMachine != null ? machineGroup.MainInputMachine.Name : null;
                 group.MainOutputMachineName = machineGroup.MainOutputMachine != null ? machineGroup.MainOutputMachine.Name : null;
 
@@ -1404,6 +1406,7 @@ namespace ReBuzz.FileOps
         public float X { get; set; }
         public float Y { get; set; }
         public bool IsGrouped { get; set; }
+        public bool HideConnections { get; set; }
         public string MainInputMachineName { get; set; }
         public string MainOutputMachineName { get; set; }
 

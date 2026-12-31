@@ -13,6 +13,7 @@ namespace BuzzGUI.Interfaces
         void DeleteMachineGroups(IEnumerable<IMachineGroup> mg);
         void AddMachineToGroup(IMachine machine, IMachineGroup machineGroup);
         void GroupMachines(IMachineGroup machineGroup, bool group);
+        void HideMachineGroupConnections(IMachineGroup machineGroup, bool hide);
         void RemoveMachineFromGroup(IMachine machine);
         public void MoveMachineGroups(IEnumerable<Tuple<IMachineGroup, Tuple<float, float>>> mmg);
         void UpdateGroupedMachinesPositions(IEnumerable<Tuple<IMachine, Tuple<float, float>>> mm);
