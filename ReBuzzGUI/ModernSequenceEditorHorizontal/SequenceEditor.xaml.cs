@@ -796,29 +796,29 @@ namespace WDE.ModernSequenceEditorHorizontal
                     }
                     else if (e.Key == Key.PageDown)
                     {
-                        MoveCursorDelta(0, 16, int.MaxValue, Keyboard.Modifiers == ModifierKeys.Shift);
+                        MoveCursorDelta(16, 0, int.MaxValue, Keyboard.Modifiers == ModifierKeys.Shift);
                         e.Handled = true;
                     }
                     else if (e.Key == Key.PageUp)
                     {
-                        MoveCursorDelta(0, -16, int.MaxValue, Keyboard.Modifiers == ModifierKeys.Shift);
+                        MoveCursorDelta(-16, 0, int.MaxValue, Keyboard.Modifiers == ModifierKeys.Shift);
                         e.Handled = true;
                     }
                     else if (e.Key == Key.Home)
                     {
                         if (CursorTime > 0)
-                            MoveCursorDelta(0, -int.MaxValue, int.MaxValue, Keyboard.Modifiers == ModifierKeys.Shift);
-                        else
                             MoveCursorDelta(-int.MaxValue, 0, int.MaxValue, Keyboard.Modifiers == ModifierKeys.Shift);
+                        else
+                            MoveCursorDelta(0, -int.MaxValue, int.MaxValue, Keyboard.Modifiers == ModifierKeys.Shift);
 
                         e.Handled = true;
                     }
                     else if (e.Key == Key.End)
                     {
                         if (CursorTime != BuzzSeq.SequenceEditor.ViewSettings.LastCellTime)
-                            MoveCursorDelta(0, int.MaxValue, viewSettings.ViewEnd, Keyboard.Modifiers == ModifierKeys.Shift);
-                        else
                             MoveCursorDelta(int.MaxValue, 0, viewSettings.ViewEnd, Keyboard.Modifiers == ModifierKeys.Shift);
+                        else
+                            MoveCursorDelta(0, int.MaxValue, viewSettings.ViewEnd, Keyboard.Modifiers == ModifierKeys.Shift);
 
                         e.Handled = true;
                     }
