@@ -394,7 +394,10 @@ namespace BuzzGUI.MachineView.HDRecorder
 
             if (state == States.WaitingForStart)
             {
-                if (songtime.PosInTick == 0 && songtime.CurrentTick == buzz.Song.LoopStart)
+                // The engine also counts ticks while it idles before playback starts, with the song
+                // already at LoopStart. Starting on such a tick recorded it, and then the real start
+                // of the loop looked like its end, so the file was one silent tick long.
+                if (songtime.Playing && songtime.PosInTick == 0 && songtime.CurrentTick == buzz.Song.LoopStart)
                 {
                     if (prepareCount > 0)
                     {

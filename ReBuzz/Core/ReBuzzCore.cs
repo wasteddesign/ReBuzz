@@ -2347,6 +2347,7 @@ namespace ReBuzz.Core
             songTime.SamplesPerSubTick = subTickInfo.SamplesPerSubTick;
             songTime.TicksPerBeat = TPB;
             songTime.SubTicksPerTick = subTickInfo.SubTicksPerTick;
+            songTime.Playing = playing;
         }
 
         internal void PatternEditorCommand(BuzzCommand cmd)
