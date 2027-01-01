@@ -1,5 +1,6 @@
 ﻿using BuzzGUI.Common;
 using BuzzGUI.Interfaces;
+using ModernSequenceEditor.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -221,6 +222,21 @@ namespace BuzzGUI.SequenceEditor
 
             PatternVisual childVisual = new PatternVisual(w, h, cktext, font, textBrush, borderBrush[0], bs.Brush, bs.HighlightBrush, bs.ShadowBrush);
             Children.Add(new VisualHost { Visual = childVisual });
+
+            if (bi == 0 && se.Pattern != null && se.Pattern.Machine.ManagedMachine is IModernSequencerMachineInterface machine)
+            {
+                Canvas machineCanvas = machine.PrepareCanvasForSequencer(se.Pattern, SequencerLayout.Horizontal, viewSettings.TickWidth, time, w, h);
+                if (machineCanvas != null)
+                {
+                    machineCanvas.CacheMode = new BitmapCache();
+                    if (tc.Editor.ResourceDictionary != null && machineCanvas.ContextMenu != null)
+                        machineCanvas.ContextMenu.Resources.MergedDictionaries.Add(tc.Editor.ResourceDictionary);
+                    Children.Add(machineCanvas);
+
+                    TextBlock patternName = new TextBlock { Margin = new Thickness(6, 1, 2, 1), Foreground = textBrush, FontFamily = new FontFamily("Segoe UI"), FontSize = 12, Text = cktext, Width = w - 10, IsHitTestVisible = false };
+                    Children.Add(patternName);
+                }
+            }
 
             if (bi == 0)
             {
