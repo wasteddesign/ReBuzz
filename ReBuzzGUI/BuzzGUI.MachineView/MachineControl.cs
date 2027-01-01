@@ -101,7 +101,7 @@ namespace BuzzGUI.MachineView
         internal List<Connection> inputs = new List<Connection>();
         internal List<Connection> outputs = new List<Connection>();
 
-        public IEnumerable<Connection> WirelessOutputs { get { return outputs.Where(c => !c.IsVisible).OrderBy(c => c.WirelessID); } }
+        public IEnumerable<Connection> WirelessOutputs { get { return outputs.Where(c => c.Destination.Machine.IsWireless).OrderBy(c => c.WirelessID); } }
 
         public IMachine Machine
         {
@@ -155,7 +155,7 @@ namespace BuzzGUI.MachineView
                 case "IsWireless":
                     foreach (var i in inputs)
                     {
-                        i.IsVisible = !Machine.IsWireless;
+                        view.UpdateConnectionVisibility(i);
                         i.Source.UpdateWirelessOutputs();
                     }
                     break;
@@ -651,7 +651,7 @@ namespace BuzzGUI.MachineView
                         {
                             var p = MachineCanvas.GetPosition(this);
 
-                            foreach (var conn in view.Connections)
+                            foreach (var conn in view.Connections.Where(x => x.IsVisible))
                             {
                                 if (view.machineCanvas.ScaleToPixels((conn.Center - p)).Length <= 15)
                                 {

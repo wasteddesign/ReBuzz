@@ -124,7 +124,7 @@
                 </Canvas>
 
                 <!-- delete button -->
-				<Button Name="deleteButton" Command="{Binding GroupDeleteCommand}" Margin="0,3,3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource 			DeleteButtonStyle}" BorderThickness="0" BorderBrush="#000000" Background="Transparent" ToolTip="Delete"/>
+				<Button Name="deleteButton" Command="{Binding GroupDeleteCommand}" Margin="0,3,3,0" HorizontalAlignment="Right" VerticalAlignment="Top" Style="{StaticResource 			DeleteButtonStyle}" BorderThickness="0" BorderBrush="#000000" Background="Transparent" ToolTip="Remove Group Box"/>
 								
               </Grid>
 

@@ -74,6 +74,9 @@ namespace BuzzGUI.MachineView
             if (mControl != null)
             {
                 mControl.OldPosition = new Tuple<float, float>(x,y);
+
+                // The machine has just been put in a group, which may be hidden
+                UpdateConnectionVisibility(mControl);
             }
         }
 
@@ -168,6 +171,7 @@ namespace BuzzGUI.MachineView
             Connection c = new Connection(mc, this, src, dst, new Point(0, 0));
             dst.inputs.Add(c);
             src.outputs.Add(c);
+            UpdateConnectionVisibility(c);
 
             if (dst.Machine.IsWireless)
                 src.UpdateWirelessOutputs();
@@ -1828,6 +1832,47 @@ namespace BuzzGUI.MachineView
             UpdateGroupRects(groupControl);
         }
 
+        /// <summary>
+        /// Deletes a group and all the machines in it, as one undo step.
+        /// </summary>
+        internal void DeleteGroupAndMachines(GroupControl groupControl)
+        {
+            var group = groupControl.MachineGroup;
+            var machines = group.Machines.ToArray();
+
+            using (new ActionGroup(machineGraph))
+            {
+                // Group first, so that undo brings the machines back before the group that holds them
+                machineGroupGraph.DeleteMachineGroups([group]);
+
+                if (machines.Length > 0)
+                    machineGraph.DeleteMachines(machines);
+            }
+        }
+
+        bool IsInHiddenGroup(IMachine m)
+        {
+            return Buzz.Song.MachineToGroupDict.TryGetValue(m, out var group) && group.IsGrouped && group.HideConnections;
+        }
+
+        internal void UpdateConnectionVisibility(Connection c)
+        {
+            c.IsVisible = !c.Destination.Machine.IsWireless
+                && !IsInHiddenGroup(c.Source.Machine) && !IsInHiddenGroup(c.Destination.Machine);
+        }
+
+        internal void UpdateConnectionVisibility(MachineControl mc)
+        {
+            foreach (var c in mc.inputs.Concat(mc.outputs))
+                UpdateConnectionVisibility(c);
+        }
+
+        internal void UpdateConnectionVisibility(IMachineGroup group)
+        {
+            foreach (var mc in Machines.Where(x => group.Machines.Contains(x.Machine)))
+                UpdateConnectionVisibility(mc);
+        }
+
         internal void GroupSelectedMachines(GroupControl d)
         {
             foreach (var m in SelectedMachines.Where(sm => sm.Machine.DLL.Info.Type != MachineType.Master))
@@ -1848,6 +1893,8 @@ namespace BuzzGUI.MachineView
 
                     Buzz.Song.MoveMachines(machinesToMove);
                 }
+
+                UpdateConnectionVisibility(m);
             }
 
             UpdateSelection();
@@ -1871,6 +1918,7 @@ namespace BuzzGUI.MachineView
             foreach (var m in SelectedMachines.Where(sm => sm.Machine.DLL.Info.Type != MachineType.Master))
             {
                 Buzz.Song.RemoveMachineFromGroup(m.Machine);
+                UpdateConnectionVisibility(m);
             }
         }
 
