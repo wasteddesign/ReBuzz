@@ -211,6 +211,14 @@ namespace WDE.ModernPatternEditor
                     machine.SendMIDINote(note.channel, BuzzNote.ToMIDINote(note.note), 0);
                 }
                 PlayingNotesList.Clear();
+
+                // Forget how far each sequence had played. Play takes the row's own events at the
+                // start of a tick and remembers row start + 1. If playback stopped before the next
+                // subtick, a restart on that row found the row start already played and dropped all of
+                // its events. The HD recorder stops right there, on the first chunk after the loop
+                // end, so the next render could lose its first row. Play holds syncLock and checks
+                // Playing inside it, so nothing can be written back until playback starts again.
+                playInfoDictionary.Clear();
             }
         }
 
