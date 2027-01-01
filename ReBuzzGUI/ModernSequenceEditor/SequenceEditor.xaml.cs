@@ -305,6 +305,7 @@ namespace WDE.ModernSequenceEditor
             SetMarkerPosition(loopEndMarker, song.LoopEnd);
 
             int maxt = Math.Max(viewSettings.ViewEnd, CursorBottomTime);
+            viewSettings.TimelineEnd = maxt;
             double h = viewSettings.TickHeight * maxt + 1;
             if (PatResizeHelper.Resizing)
             {

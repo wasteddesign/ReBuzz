@@ -90,6 +90,21 @@ namespace WDE.ModernSequenceEditor
 
         Brush br;
         Brush ibr;
+        Pen pen;
+        Pen ipen;
+
+        // The cursor brushes are a faint tint, which shows on patterns but not on an empty, dark
+        // background. The timeline text colour has to be readable on that background in any theme.
+        Pen CreateOutlinePen(double opacity)
+        {
+            var brush = TryFindResource("SeqEdTimelineTextBrush") as Brush;
+            if (brush == null) return null;
+            brush = brush.Clone();
+            brush.Opacity *= opacity;
+            var outline = new Pen(brush, 1);
+            outline.Freeze();
+            return outline;
+        }
 
         protected override void OnRender(DrawingContext dc)
         {
@@ -98,9 +113,14 @@ namespace WDE.ModernSequenceEditor
                 br = TryFindResource("CursorBrush") as Brush;
                 ibr = TryFindResource("CursorInactiveBrush") as Brush;
                 if (ibr == null) ibr = br;
+                pen = CreateOutlinePen(0.8);
+                ipen = CreateOutlinePen(0.35);
             }
 
             dc.DrawRectangle(isActive ? br : ibr, null, new Rect(0, 0, ActualWidth, ActualHeight));
+
+            if (ActualWidth > 1 && ActualHeight > 1)
+                dc.DrawRectangle(null, isActive ? pen : ipen, new Rect(0.5, 0.5, ActualWidth - 1, ActualHeight - 1));
 
         }
 

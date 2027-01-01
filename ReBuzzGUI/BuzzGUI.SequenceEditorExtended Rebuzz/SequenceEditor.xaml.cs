@@ -270,6 +270,7 @@ namespace BuzzGUI.SequenceEditor
 			SetMarkerPosition(loopEndMarker, song.LoopEnd);
 
 			int maxt = Math.Max(viewSettings.ViewEnd, CursorRightTime);
+			viewSettings.TimelineEnd = maxt;
 			double w = viewSettings.TickWidth * maxt + 1;
 
 			timeLineElement.Width = w;

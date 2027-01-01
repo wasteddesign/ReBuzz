@@ -19,6 +19,7 @@ namespace BuzzGUI.SequenceEditor
 		public double TickWidth { get { return tickWidth; } set { tickWidth = value; } }
 		public int SongEnd { get; set; }
 		public int ViewEnd { get; set; } // song end, or the end of the last event if that is later
+		public int TimelineEnd { get; set; } // view end, or the cursor if it is further on
 		public int TrackCount { get; set; }
 
 		public int LastCellTime { get { return TimeSignatureList.Snap(int.MaxValue, ViewEnd); } }

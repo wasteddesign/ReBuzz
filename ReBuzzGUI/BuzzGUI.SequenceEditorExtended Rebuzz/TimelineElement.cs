@@ -58,7 +58,7 @@ namespace BuzzGUI.SequenceEditor
 
 			int barIndex = 0;
 
-			foreach (var bar in SequenceEditor.ViewSettings.TimeSignatureList.GetBars(SequenceEditor.ViewSettings.ViewEnd))
+			foreach (var bar in SequenceEditor.ViewSettings.TimeSignatureList.GetBars(SequenceEditor.ViewSettings.TimelineEnd))
 			{
 				double x = bar.Item1 * SequenceEditor.ViewSettings.TickWidth;
 				double w = bar.Item2 * SequenceEditor.ViewSettings.TickWidth;
