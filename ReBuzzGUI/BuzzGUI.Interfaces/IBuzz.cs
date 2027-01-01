@@ -17,6 +17,7 @@ namespace BuzzGUI.Interfaces
     public interface IBuzz : INotifyPropertyChanged
     {
         ISong Song { get; }
+        bool Modified { get; }
         BuzzView ActiveView { get; set; }
 
         double MasterVolume { get; set; }

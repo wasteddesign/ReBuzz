@@ -36,6 +36,7 @@ namespace BuzzGUI.ToolBar
                 }
 
                 buzz = value;
+                PropertyChanged.Raise(this, nameof(Modified));
 
                 if (buzz != null)
                 {
@@ -47,6 +48,11 @@ namespace BuzzGUI.ToolBar
                 }
 
             }
+        }
+
+        public bool Modified
+        {
+            get { return buzz != null && buzz.Modified; }
         }
 
         void GeneralSettings_PropertyChanged(object sender, PropertyChangedEventArgs e)
@@ -95,6 +101,10 @@ namespace BuzzGUI.ToolBar
         {
             switch (e.PropertyName)
             {
+                case "Modified":
+                    PropertyChanged.Raise(this, nameof(Modified));
+                    break;
+
                 case "ActiveView":
                     PropertyChanged.Raise(this, "ShowPatternView");
                     PropertyChanged.Raise(this, "ShowMachineView");
