@@ -201,6 +201,8 @@ namespace BuzzGUI.SequenceEditor
 
         public void EventsChanged()
         {
+            Editor.SequenceEventsChanged();
+
             TaskScheduler uiScheduler = TaskScheduler.FromCurrentSynchronizationContext();
 
             if (!IsVisible)

@@ -276,9 +276,25 @@ namespace WDE.ModernSequenceEditor
             SetMarkerPosition(playPosMarker, song.PlayPosition);
         }
 
+        bool updateExtentPending = false;
+
+        // Loading a song or undoing an edit can change many events at once, so update once afterwards.
+        internal void SequenceEventsChanged()
+        {
+            if (updateExtentPending) return;
+            updateExtentPending = true;
+
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                updateExtentPending = false;
+                if (song != null) UpdateHeight();
+            }));
+        }
+
         void UpdateHeight()
         {
             viewSettings.SongEnd = song.SongEnd;
+            viewSettings.ViewEnd = BuzzSeq.SongExtent.GetViewEnd(song, BuzzSeq.SequenceEditor.ViewSettings.TimeSignatureList);
             SetMarkerPosition(songEndMarker, song.SongEnd);
 
             SetMarkerPosition(loopStartMarker, song.LoopStart);
@@ -286,7 +302,7 @@ namespace WDE.ModernSequenceEditor
 
             SetMarkerPosition(loopEndMarker, song.LoopEnd);
 
-            int maxt = Math.Max(song.SongEnd, CursorBottomTime);
+            int maxt = Math.Max(viewSettings.ViewEnd, CursorBottomTime);
             double h = viewSettings.TickHeight * maxt + 1;
             if (PatResizeHelper.Resizing)
             {
@@ -796,9 +812,9 @@ namespace WDE.ModernSequenceEditor
                     else if (e.Key == Key.End)
                     {
                         if (CursorTime != BuzzSeq.SequenceEditor.ViewSettings.LastCellTime)
-                            MoveCursorDelta(0, int.MaxValue, song.SongEnd, Keyboard.Modifiers == ModifierKeys.Shift);
+                            MoveCursorDelta(0, int.MaxValue, viewSettings.ViewEnd, Keyboard.Modifiers == ModifierKeys.Shift);
                         else
-                            MoveCursorDelta(int.MaxValue, 0, song.SongEnd, Keyboard.Modifiers == ModifierKeys.Shift);
+                            MoveCursorDelta(int.MaxValue, 0, viewSettings.ViewEnd, Keyboard.Modifiers == ModifierKeys.Shift);
 
                         e.Handled = true;
                     }
@@ -987,7 +1003,7 @@ namespace WDE.ModernSequenceEditor
 
             SetTimeSignatureCommand = new SimpleCommand
             {
-                CanExecuteDelegate = x => CursorTime < viewSettings.SongEnd,
+                CanExecuteDelegate = x => CursorTime < viewSettings.ViewEnd,
                 ExecuteDelegate = x =>
                 {
                     Point p = cursorCanvas.PointToScreen(new Point(Canvas.GetLeft(cursorElement), Canvas.GetTop(cursorElement)));
