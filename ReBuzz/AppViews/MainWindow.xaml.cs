@@ -1086,6 +1086,10 @@ namespace ReBuzz
                 }
                 statusWindow?.CloseWindow();
                 Buzz.FileEvent -= Buzz_FileEvent;
+
+                // Opening a song replaces the tracks and the pattern editor, which can leave the
+                // keyboard focus nowhere useful. Give it back once the new ones are laid out.
+                Dispatcher.BeginInvoke(new Action(FocusEditorInActiveView), System.Windows.Threading.DispatcherPriority.Input);
             }
         }
 
@@ -1256,6 +1260,24 @@ namespace ReBuzz
             }
         }
 
+        private void FocusEditorInActiveView()
+        {
+            if (Buzz.ActiveView == BuzzView.PatternView)
+            {
+                if (Buzz.NewSequenceEditorActivate)
+                    EditorView?.FocusSequenceEditor();
+                else
+                    EditorView?.FocusEditor();
+            }
+            else if (Buzz.ActiveView == BuzzView.SequenceView)
+            {
+                if (Global.GeneralSettings.SequenceView == SequenceEditorType.ModernVertical)
+                    ModernSequenceEditor?.Focus();
+                else
+                    ModernSequenceEditorHorizontal?.Focus();
+            }
+        }
+
         private void ChangeActiveview()
         {
             borderEditor.Visibility = borderMachineView.Visibility = borderSequenceEditor.Visibility =
@@ -1276,15 +1298,7 @@ namespace ReBuzz
                     // Force draw to that editor can get keyboard focus
                     Utils.Refresh(this);
 
-                    if (Buzz.NewSequenceEditorActivate)
-                    {
-                        EditorView.FocusSequenceEditor();
-                    }
-                    else
-                    {
-                        EditorView.FocusEditor();
-                    }
-
+                    FocusEditorInActiveView();
                     break;
                 case BuzzView.MachineView:
                     borderMachineView.Visibility = Visibility.Visible;
@@ -1296,10 +1310,7 @@ namespace ReBuzz
                 case BuzzView.SequenceView:
                     borderSequenceEditor.Visibility = Visibility.Visible;
                     borderSequenceEditor.Focus();
-                    if (Global.GeneralSettings.SequenceView == SequenceEditorType.ModernVertical)
-                        ModernSequenceEditor.Focus();
-                    else
-                        ModernSequenceEditorHorizontal.Focus();
+                    FocusEditorInActiveView();
                     break;
                 case BuzzView.WaveTableView:
                     // WT is a special case...

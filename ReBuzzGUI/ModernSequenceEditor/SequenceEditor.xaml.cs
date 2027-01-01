@@ -264,6 +264,8 @@ namespace WDE.ModernSequenceEditor
 
             if (cursorElement.Column >= viewSettings.TrackCount)
                 cursorElement.Column = viewSettings.TrackCount - 1;
+            else if (cursorElement.Column < 0)
+                cursorElement.Column = 0; // was left without a track, as when a song is opened
         }
 
         void SetMarkerPosition(MarkerControl m, int p)
