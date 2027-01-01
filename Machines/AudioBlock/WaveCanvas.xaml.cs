@@ -47,6 +47,15 @@ namespace WDE.AudioBlock
 
         private Canvas backgroundWaveCanvas;
 
+        private readonly object waveformCacheLock = new object();
+        private string waveformCacheKey;
+        private Point[] cachedPointsL;
+        private Point[] cachedPointsR;
+        private bool cachedIsStereo;
+        private CancellationTokenSource waveformCalculationCancellation;
+        private string waveformCalculationKey;
+        private long waveformGeneration;
+
         MenuItem menuItemQuality;
         MenuItem menuItemSpectrogramEnabled;
         MenuItem miSpectrogramSettings;
@@ -196,7 +205,6 @@ namespace WDE.AudioBlock
 
             dispatcherTimerUpdateWaveGraph = new DispatcherTimer();
             dispatcherTimerUpdateWaveGraph.Interval = new TimeSpan(0, 0, 0, 0, 1000 / 30);
-            dispatcherTimerUpdateWaveGraph.Tick += DispatcherTimerUpdateWaveGraph_Tick;
             dispatcherTimerUpdateWaveGraph.Dispatcher.Thread.IsBackground = true;
         }
 
@@ -645,6 +653,7 @@ namespace WDE.AudioBlock
             }
             if (this.AudioBlockIndex == eau.AudioBlockIndex)
             {
+                InvalidateWaveformCache();
                 if (eau.Type == WaveUpdateEventType.ColorChanged)
                 {
                     int color = audioBlockMachine.MachineState.AudioBlockInfoTable[audioBlockIndex].Color;
@@ -884,6 +893,7 @@ namespace WDE.AudioBlock
 
             dispatcherTimerUpdatePlayPosition.Stop();
             dispatcherTimerUpdateWaveGraph.Stop();
+            InvalidateWaveformCache();
             if (audioBlockMachine != null) audioBlockMachine.UpdateWaveGraph -= AudioBlockMachine_UpdateWaveGraph;
             AudioBlock.Settings.PropertyChanged -= Settings_PropertyChanged;
             Global.Buzz.PropertyChanged -= Buzz_PropertyChanged;
@@ -1009,12 +1019,12 @@ namespace WDE.AudioBlock
             if (isStereo)
                 canvas.Children.Add(RightWave);
 
-            // backgroundWorkerDrawVerticalWave.RunWorkerAsync();
-
             numPointsRead = 0;
             numPointsPos = 0;
             readPos = 0;
-            dispatcherTimerUpdateWaveGraph.Start();
+
+            string cacheKey = CreateWaveformCacheKey(sampleNum, ViewOrientationMode, canvas, isStereo);
+            StartOrApplyWaveformCalculation(cacheKey, canvas, readSize, readStep, numPoints, isStereo);
 
             Utils.DrawBox(backgroundWaveCanvas);
 
@@ -1024,31 +1034,247 @@ namespace WDE.AudioBlock
                 DrawLoopPointsForVerticalWave(canvas, sampleNum, sampleLength, Brushes.Yellow);
         }
 
-        private void GetSamplesInSmallChunks(int audioBlockWave, ref Sample[] output, int readSize, double pos, double readStep)
+        private string CreateWaveformCacheKey(int sampleNum, ViewOrientationMode orientation, Canvas canvas, bool stereo)
         {
-            int array_size = 400;
-            int samples_read = 0;
-            int samples_remaining = readSize;
+            var state = audioBlockMachine.MachineState.AudioBlockInfoTable[audioBlockIndex];
+            string patternName = state.Pattern ?? string.Empty;
 
-            double readSubStep = readStep / (readSize / (double)array_size);
-            double readSubPos = pos;
+            return string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "{0}|{1}|{2:R}|{3:R}|{4:R}|{5:R}|{6:R}|{7:R}|{8:R}|{9}|{10}|{11}|{12}|{13}",
+                sampleNum,
+                orientation,
+                canvas.Width,
+                canvas.Height,
+                PatternLengthInSeconds,
+                SlidingWindowOffsetSeconds,
+                state.OffsetInSeconds,
+                state.OffsetInMs,
+                state.Gain,
+                drawAccuracy,
+                stereo,
+                state.LoopEnabled,
+                state.OpenLoop,
+                patternName);
+        }
 
-            do
+        private void InvalidateWaveformCache()
+        {
+            lock (waveformCacheLock)
             {
-                int readSubSize = samples_remaining > array_size ? array_size : samples_remaining;
-                Sample[] tmbBuffer = new Sample[readSubSize];
-                GetSamples(AudioBlockIndex, ref tmbBuffer, readSubSize, readSubPos);
+                Interlocked.Increment(ref waveformGeneration);
+                waveformCalculationCancellation?.Cancel();
+                waveformCalculationCancellation = null;
+                waveformCalculationKey = null;
+                waveformCacheKey = null;
+                cachedPointsL = null;
+                cachedPointsR = null;
+                cachedIsStereo = false;
+            }
+        }
 
-                for (int i = 0; i < readSubSize; i++)
+        private bool TryGetCachedWaveform(string cacheKey, out Point[] left, out Point[] right, out bool stereo)
+        {
+            lock (waveformCacheLock)
+            {
+                if (waveformCacheKey == cacheKey && cachedPointsL != null)
                 {
-                    output[samples_read + i] = tmbBuffer[i];
+                    left = cachedPointsL;
+                    right = cachedPointsR;
+                    stereo = cachedIsStereo;
+                    return true;
+                }
+            }
+
+            left = null;
+            right = null;
+            stereo = false;
+            return false;
+        }
+
+        private void StartOrApplyWaveformCalculation(string cacheKey, Canvas canvas, int readSize, double readStep, int pointCount, bool stereo)
+        {
+            Point[] cachedLeft = null;
+            Point[] cachedRight = null;
+            bool cachedStereo = false;
+            CancellationTokenSource cancellationSource = null;
+            long generation = 0;
+
+            lock (waveformCacheLock)
+            {
+                if (waveformCacheKey == cacheKey && cachedPointsL != null)
+                {
+                    cachedLeft = cachedPointsL;
+                    cachedRight = cachedPointsR;
+                    cachedStereo = cachedIsStereo;
+                    waveformCalculationCancellation?.Cancel();
+                    waveformCalculationCancellation = null;
+                    waveformCalculationKey = null;
+                    Interlocked.Increment(ref waveformGeneration);
+                }
+                else if (waveformCalculationKey == cacheKey &&
+                    waveformCalculationCancellation != null &&
+                    !waveformCalculationCancellation.IsCancellationRequested)
+                {
+                    return;
+                }
+                else
+                {
+                    waveformCalculationCancellation?.Cancel();
+                    cancellationSource = new CancellationTokenSource();
+                    waveformCalculationCancellation = cancellationSource;
+                    waveformCalculationKey = cacheKey;
+                    generation = Interlocked.Increment(ref waveformGeneration);
+                }
+            }
+
+            if (cachedLeft != null)
+            {
+                ApplyCachedWaveform(canvas, cachedLeft, cachedRight, cachedStereo);
+                return;
+            }
+
+            CancellationToken cancellationToken = cancellationSource.Token;
+            Task.Run(() =>
+            {
+                try
+                {
+                    Point[] pointsLeft = new Point[pointCount];
+                    Point[] pointsRight = stereo ? new Point[pointCount] : null;
+                    Sample[] outputBuffer = new Sample[readSize];
+
+                    for (int i = 0; i < readSize; i++)
+                        outputBuffer[i] = new Sample(0.0f, 0.0f);
+
+                    for (int i = 0; i < pointCount; i++)
+                    {
+                        if (cancellationToken.IsCancellationRequested)
+                            return;
+
+                        for (int j = 0; j < readSize; j++)
+                        {
+                            outputBuffer[j].L = 0.0f;
+                            outputBuffer[j].R = 0.0f;
+                        }
+
+                        GetSamplesInSingleRead(AudioBlockIndex, ref outputBuffer, readSize, i * readStep);
+                        pointsLeft[i] = GetMinMaxL(ref outputBuffer, readSize);
+
+                        if (stereo)
+                            pointsRight[i] = GetMinMaxR(ref outputBuffer, readSize);
+                    }
+
+                    lock (waveformCacheLock)
+                    {
+                        if (cancellationToken.IsCancellationRequested ||
+                            Interlocked.Read(ref waveformGeneration) != generation)
+                            return;
+
+                        waveformCacheKey = cacheKey;
+                        cachedPointsL = pointsLeft;
+                        cachedPointsR = pointsRight;
+                        cachedIsStereo = stereo;
+                    }
+
+                    Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (Interlocked.Read(ref waveformGeneration) != generation ||
+                            audioBlockMachine.MachineClosing ||
+                            cancellationToken.IsCancellationRequested)
+                            return;
+
+                        ApplyCachedWaveform(canvas, pointsLeft, pointsRight, stereo);
+                    }));
+                }
+                finally
+                {
+                    lock (waveformCacheLock)
+                    {
+                        if (ReferenceEquals(waveformCalculationCancellation, cancellationSource))
+                        {
+                            waveformCalculationCancellation = null;
+                            waveformCalculationKey = null;
+                        }
+                    }
+
+                    cancellationSource.Dispose();
+                }
+            });
+        }
+
+        private void ApplyCachedWaveform(Canvas canvas, Point[] left, Point[] right, bool stereo)
+        {
+            if (LeftWave == null)
+                return;
+
+            if (ViewOrientationMode == ViewOrientationMode.Vertical)
+            {
+                double leftWidth = canvas.Width;
+                double leftCenter = canvas.Width / 2.0;
+
+                if (stereo)
+                {
+                    leftWidth /= 2.0;
+                    leftCenter /= 2.0;
                 }
 
-                samples_read += readSubSize;
-                samples_remaining -= readSubSize;
-                readSubPos += readSubStep;
+                LeftWave.Points.Clear();
+                RightWave.Points.Clear();
 
-            } while (samples_remaining > 0);
+                for (int y = 0; y < left.Length; y++)
+                    LeftWave.Points.Add(new Point((left[y].Y * leftWidth * drawScale) + leftCenter, y * DrawAccuracy));
+
+                for (int y = left.Length - 1; y >= 0; y--)
+                    LeftWave.Points.Add(new Point((left[y].X * leftWidth * drawScale) + leftCenter, y * DrawAccuracy));
+
+                if (stereo && right != null)
+                {
+                    double rightWidth = canvas.Width / 2.0;
+                    double rightCenter = canvas.Width * 3.0 / 4.0;
+
+                    for (int y = 0; y < right.Length; y++)
+                        RightWave.Points.Add(new Point((right[y].Y * rightWidth * drawScale) + rightCenter, y * DrawAccuracy));
+
+                    for (int y = right.Length - 1; y >= 0; y--)
+                        RightWave.Points.Add(new Point((right[y].X * rightWidth * drawScale) + rightCenter, y * DrawAccuracy));
+                }
+            }
+            else
+            {
+                double leftHeight = canvas.Height;
+                double leftCenter = canvas.Height / 2.0;
+
+                if (stereo)
+                {
+                    leftHeight /= 2.0;
+                    leftCenter /= 2.0;
+                }
+
+                LeftWave.Points.Clear();
+                RightWave.Points.Clear();
+
+                for (int x = 0; x < left.Length; x++)
+                    LeftWave.Points.Add(new Point(x * DrawAccuracy, (left[x].Y * leftHeight * drawScale) + leftCenter));
+
+                for (int x = left.Length - 1; x >= 0; x--)
+                    LeftWave.Points.Add(new Point(x * DrawAccuracy, (left[x].X * leftHeight * drawScale) + leftCenter));
+
+                if (stereo && right != null)
+                {
+                    double rightHeight = canvas.Height / 2.0;
+                    double rightCenter = canvas.Height * 3.0 / 4.0;
+
+                    for (int x = 0; x < right.Length; x++)
+                        RightWave.Points.Add(new Point(x * DrawAccuracy, (right[x].Y * rightHeight * drawScale) + rightCenter));
+
+                    for (int x = right.Length - 1; x >= 0; x--)
+                        RightWave.Points.Add(new Point(x * DrawAccuracy, (right[x].X * rightHeight * drawScale) + rightCenter));
+                }
+            }
+        }
+
+        private void GetSamplesInSingleRead(int audioBlockWave, ref Sample[] output, int readSize, double pos)
+        {
+            GetSamples(audioBlockWave, ref output, readSize, pos);
         }
 
 
@@ -1223,12 +1449,12 @@ namespace WDE.AudioBlock
             if (isStereo)
                 canvas.Children.Add(RightWave);
 
-            // backgroundWorkerDrawHorizontalWave.RunWorkerAsync();
-            
             numPointsRead = 0;
             numPointsPos = 0;
             readPos = 0;
-            dispatcherTimerUpdateWaveGraph.Start();
+
+            string cacheKey = CreateWaveformCacheKey(sampleNum, ViewOrientationMode, canvas, isStereo);
+            StartOrApplyWaveformCalculation(cacheKey, canvas, readSize, readStep, numPoints, isStereo);
 
             Utils.DrawBox(backgroundWaveCanvas);
 
@@ -1246,9 +1472,10 @@ namespace WDE.AudioBlock
                 {
                     for (int j = 0; j < readSize; j++)
                     {
-                        output[j] = new Sample(0.0f, 0.0f);
+                        output[j].L = 0.0f;
+                        output[j].R = 0.0f;
                     }
-                    GetSamplesInSmallChunks(AudioBlockIndex, ref output, readSize, readPos, readStep);
+                    GetSamplesInSingleRead(AudioBlockIndex, ref output, readSize, readPos);
 
                     readPos += readStep;
 
