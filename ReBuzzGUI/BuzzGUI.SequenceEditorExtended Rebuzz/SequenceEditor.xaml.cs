@@ -229,6 +229,8 @@ namespace BuzzGUI.SequenceEditor
 
 			if (cursorElement.Row >= viewSettings.TrackCount)
 				cursorElement.Row = viewSettings.TrackCount - 1;
+			else if (cursorElement.Row < 0)
+				cursorElement.Row = 0;	// was left without a track, as when a song is opened
 		}
 
 		void SetMarkerPosition(MarkerControl m, int p)
@@ -241,9 +243,25 @@ namespace BuzzGUI.SequenceEditor
 			SetMarkerPosition(playPosMarker, song.PlayPosition);
 		}
 
+		bool updateExtentPending = false;
+
+		// Loading a song or undoing an edit can change many events at once, so update once afterwards.
+		internal void SequenceEventsChanged()
+		{
+			if (updateExtentPending) return;
+			updateExtentPending = true;
+
+			Dispatcher.BeginInvoke(new Action(() =>
+			{
+				updateExtentPending = false;
+				if (song != null) UpdateWidth();
+			}));
+		}
+
 		void UpdateWidth()
 		{
 			viewSettings.SongEnd = song.SongEnd;
+			viewSettings.ViewEnd = SongExtent.GetViewEnd(song, viewSettings.TimeSignatureList);
 			SetMarkerPosition(songEndMarker, song.SongEnd);
 
 			SetMarkerPosition(loopStartMarker, song.LoopStart);
@@ -251,7 +269,8 @@ namespace BuzzGUI.SequenceEditor
 
 			SetMarkerPosition(loopEndMarker, song.LoopEnd);
 
-			int maxt = Math.Max(song.SongEnd, CursorRightTime);
+			int maxt = Math.Max(viewSettings.ViewEnd, CursorRightTime);
+			viewSettings.TimelineEnd = maxt;
 			double w = viewSettings.TickWidth * maxt + 1;
 
 			timeLineElement.Width = w;
@@ -538,9 +557,9 @@ namespace BuzzGUI.SequenceEditor
 					else if (e.Key == Key.End)
 					{
 						if (CursorTime != viewSettings.LastCellTime)
-							MoveCursorDelta(int.MaxValue, 0, song.SongEnd, Keyboard.Modifiers == ModifierKeys.Shift);
+							MoveCursorDelta(int.MaxValue, 0, viewSettings.ViewEnd, Keyboard.Modifiers == ModifierKeys.Shift);
 						else
-							MoveCursorDelta(0, int.MaxValue, song.SongEnd, Keyboard.Modifiers == ModifierKeys.Shift);
+							MoveCursorDelta(0, int.MaxValue, viewSettings.ViewEnd, Keyboard.Modifiers == ModifierKeys.Shift);
 
 						e.Handled = true;
 					}
@@ -720,7 +739,7 @@ namespace BuzzGUI.SequenceEditor
 
 			SetTimeSignatureCommand = new SimpleCommand
 			{
-				CanExecuteDelegate = x => CursorTime < viewSettings.SongEnd,
+				CanExecuteDelegate = x => CursorTime < viewSettings.ViewEnd,
 				ExecuteDelegate = x =>
 				{
 					Point p = cursorCanvas.PointToScreen(new Point(Canvas.GetLeft(cursorElement), Canvas.GetTop(cursorElement)));

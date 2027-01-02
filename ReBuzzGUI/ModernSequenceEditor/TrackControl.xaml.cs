@@ -193,6 +193,8 @@ namespace WDE.ModernSequenceEditor
 
         public void EventsChanged()
         {
+            Editor.SequenceEventsChanged();
+
             TaskScheduler uiScheduler = TaskScheduler.FromCurrentSynchronizationContext();
 
             if (!IsVisible)

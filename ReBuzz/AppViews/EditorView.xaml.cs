@@ -329,7 +329,14 @@ namespace ReBuzz
 
         internal void FocusSequenceEditor()
         {
-            gridEditorView.RowDefinitions[0].Focus();
+            if (SequenceEditor == null || SequenceEditor.Settings.HideEditor)
+            {
+                FocusEditor();
+            }
+            else
+            {
+                sequenceEditor.Focus();
+            }
         }
 
         internal void Clear()

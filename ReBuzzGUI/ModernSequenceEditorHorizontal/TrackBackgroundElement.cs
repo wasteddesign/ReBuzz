@@ -32,7 +32,7 @@ namespace WDE.ModernSequenceEditorHorizontal
             var tbr = TryFindResource("SeqEdTimelineTextBrush") as Brush;
             var lbr = TryFindResource("SeqEdTimelineLineBrush") as Brush;
 
-            foreach (var bar in BuzzGUI.SequenceEditor.SequenceEditor.ViewSettings.TimeSignatureList.GetBars(viewSettings.SongEnd))
+            foreach (var bar in BuzzGUI.SequenceEditor.SequenceEditor.ViewSettings.TimeSignatureList.GetBars(viewSettings.ViewEnd))
             {
                 double x = bar.Item1 * viewSettings.TickWidth;
                 double w = bar.Item2 * viewSettings.TickWidth;

@@ -206,7 +206,7 @@
             </Border>
 
             <Viewbox Grid.Column="2" Margin="0,4,4,0">
-            <Slider Name="zoomSlider" Width="140" Minimum="0.25" Maximum="7.75" Value="{Binding Path=ZoomLevel}" TickFrequency="0.25" IsSnapToTickEnabled="True" />
+            <Slider Name="zoomSlider" Focusable="False" Width="140" Minimum="0.25" Maximum="7.75" Value="{Binding Path=ZoomLevel}" TickFrequency="0.25" IsSnapToTickEnabled="True" />
       </Viewbox>
 
       <ListBox Grid.Column="2" Grid.Row="1" Margin="0,4,4,0" Name="patternListBox" ItemTemplate="{StaticResource PatternListBoxItemTemplate}" ItemContainerStyle="{StaticResource PatternListBoxItemContainerStyle}"/>

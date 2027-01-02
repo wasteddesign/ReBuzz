@@ -52,7 +52,7 @@ namespace WDE.ModernSequenceEditor
 
             int barIndex = 0;
 
-            foreach (var bar in BuzzGUI.SequenceEditor.SequenceEditor.ViewSettings.TimeSignatureList.GetBars(SequenceEditor.ViewSettings.SongEnd))
+            foreach (var bar in BuzzGUI.SequenceEditor.SequenceEditor.ViewSettings.TimeSignatureList.GetBars(SequenceEditor.ViewSettings.TimelineEnd))
             {
                 double y = bar.Item1 * SequenceEditor.ViewSettings.TickHeight;
                 double w = bar.Item2 * SequenceEditor.ViewSettings.TickHeight;

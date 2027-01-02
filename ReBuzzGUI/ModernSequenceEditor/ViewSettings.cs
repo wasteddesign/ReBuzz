@@ -16,11 +16,13 @@ namespace WDE.ModernSequenceEditor
         double tickHeight = 2;
         public double TickHeight { get { return tickHeight; } set { tickHeight = value; } }
         public int SongEnd { get; set; }
+        public int ViewEnd { get; set; } // song end, or the end of the last event if that is later
+        public int TimelineEnd { get; set; } // view end, or the cursor if it is further on
         public int TrackCount { get; set; }
 
         //public int LastCellTime { get { return TimeSignatureList.Snap(int.MaxValue, SongEnd); } }
 
-        public double Height { get { return TickHeight * SongEnd; } }
+        public double Height { get { return TickHeight * ViewEnd; } }
 
         public double TrackWidth { get { return (int)SequenceEditor.Settings.TrackWidth; } }
 
