@@ -16,6 +16,9 @@ namespace WDE.ModernSequenceEditorHorizontal
         [BuzzSetting(true, Description = "Automatically select the pattern under the cursor.")]
         public bool AutoSelectPattern { get; set; }
 
+        [BuzzSetting(false, Description = "Move the cursor to the play position when playback starts.")]
+        public bool CursorToPlayPosition { get; set; }
+
         [BuzzSetting(true)]
         public bool BackgroundImage { get; set; }
 
