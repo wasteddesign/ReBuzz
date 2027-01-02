@@ -156,6 +156,9 @@ namespace WDE.ModernSequenceEditorHorizontal
                     UpdateBackgroundMarkers();
                     break;
                 case "Playing":
+                    // The audio thread waits for this event to be handled, so move the cursor afterwards.
+                    if (Settings.CursorToPlayPosition && Buzz.Playing)
+                        Dispatcher.BeginInvoke(new Action(MoveCursorToPlayPosition));
                     /*
                     if (!Buzz.Playing && Settings.AutoUpdateEventHints)
                     {
@@ -1800,6 +1803,19 @@ namespace WDE.ModernSequenceEditorHorizontal
             }
 
             MainSeqenceEditor.MoveCursorMain(cursorElement.Time, cursorElement.Row);
+        }
+
+        void MoveCursorToPlayPosition()
+        {
+            if (song == null || !IsVisible || SelectedSequence == null) return;
+
+            MoveCursor(BuzzSeq.SequenceEditor.ViewSettings.TimeSignatureList.Snap(song.PlayPosition, int.MaxValue), CursorRow);
+
+            // Leave room after the cursor, so that the play position does not run out of view at once.
+            double start = CursorTime * viewSettings.TickWidth;
+            double end = start + CursorSpan * viewSettings.TickWidth;
+            if (start < trackSV.HorizontalOffset || end > trackSV.HorizontalOffset + trackSV.ViewportWidth)
+                trackSV.ScrollToHorizontalOffset(Math.Max(0, start - trackSV.ViewportWidth / 4));
         }
 
         void MoveCursorDelta(int dx, int dy, int maxx, bool select)
